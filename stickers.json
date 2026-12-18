@@ -17,5 +17,8 @@
   "thank-you": {"name": "Thank you", "emoji": ["🙏"]},
   "thumbs-up": {"name": "Thumbs up", "emoji": ["👍"]},
   "skeptical": {"name": "Skeptical", "emoji": ["🤨"]},
-  "crying": {"name": "Crying", "emoji": ["😭"]}
+  "crying": {"name": "Crying", "emoji": ["😭"]},
+  "heart-eyes": {"name": "Heart eyes", "emoji": ["😍"]},
+  "blown-kiss": {"name": "Blowing a kiss", "emoji": ["😘"]},
+  "skywriting": {"name": "Skywriting", "emoji": ["❤️"]}
 }

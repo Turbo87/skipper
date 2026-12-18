@@ -43,6 +43,9 @@ class Act:
         return G(G(e,o=K([(0,100),(a,0),(b,100),(T,100)],hold=True)),G(arc,p=(x,y),o=K([(0,0),(a,100),(b,0),(T,0)],hold=True)))
 # --- bendable arm: rest positions are for the viewer's left side ---------------
 SH=(-100,262); REST=(-127,300,-136,330,10)
+def glove():
+    return (S.paint([(12,2),(27,6),(33,18),(25,25),(13,20)],"feather"),S.paint([(-17,-12),(17,-12),(21,12),(15,35),(3,44),(-11,39),(-20,18)],"feather",hi=[[(-14,6),(-10,6),(-8,28),(-12,24)]]),
+        D([(0,22),(1,37)],None,P["feather"][2],2,closed=False),D([(9,20),(9,33)],None,P["feather"][2],2,closed=False))
 def limb(pose,side):
     """Pose is (elbow x,y, wrist x,y, hand angle); angle 0 points down, positive turns outward."""
     def mid(t,u):
@@ -64,8 +67,7 @@ def limb(pose,side):
             x,y,dx,dy=mid(t,u); o.append((x+dy*w,y-dx*w)); i.append((x+dy*w*.45,y-dx*w*.45))
         return o+i[::-1]
     pipe=F(lambda t:[(lambda m:(m[0]+m[3]*v,m[1]-m[2]*v))(mid(t,.85)) for v in (-19,0,19)],5)
-    hand=G(S.paint([(12,2),(27,6),(33,18),(25,25),(13,20)],"feather"),S.paint([(-17,-12),(17,-12),(21,12),(15,35),(3,44),(-11,39),(-20,18)],"feather",hi=[[(-14,6),(-10,6),(-8,28),(-12,24)]]),
-        D([(0,22),(1,37)],None,P["feather"][2],2,closed=False),D([(9,20),(9,33)],None,P["feather"][2],2,closed=False),
+    hand=G(*glove(),
         p=F(lambda t:(lambda m:(m[0],m[1]))(mid(t,1.0)),5),r=F(lambda t:pose(t)[4],5))
     g=G(hand,S.paint(sleeve,"leather",sh=[F(shade_at,5)]),S.paint(cuff,"leather"),D(pipe,None,P["leather"][2],2.4,closed=False))
     return G(g,s=(-100,100),p=(-4,0)) if side>0 else g
@@ -775,8 +777,142 @@ def crying():
     jets,splashes=zip(*[jet(on_canvas(A,SOCKET[i][0]+i*8,SOCKET[i][1]+2),(i*3.6,-9.8),POP,STOP) for i in (-1,1)])
     drops=[teardrop(on_canvas(A,GLASS[i][0]+i*dx,GLASS[i][1]-30),(i*vx,vy),34,t0,size=z) for i in (-1,1) for dx,vx,vy,t0,z in [(34,2.4,-5,16+6*(i>0),.7),(34,3.2,-4,28,.8),(10,1.2,-8.5,POP,1),(30,4.6,-7,41,1),(34,5.4,-4.4,43,.85)]]
     return thin(G(puddle(0,468,238,27,track((0,.5),(74,.5),(104,1),(160,1),(180,.5))),perform(A,dict(h,it=[goggles,trim,wailing_beak(A)]+rest)),*drops,*jets,*splashes))
+# --- affection ------------------------------------------------------------------
+P["heart"]=("#e8394a","#a81d35","#ff9a9c")
+BLUSH="#f58f84"
+def beat(per,ph=0):
+    """Heartbeat from 0 to 1: a strong thump followed by a weaker one."""
+    def at(t):
+        u=((t-ph)%per)/per; b=lambda c,w:max(0,1-abs(u-c)/w)
+        return sst(0,1,b(.14,.14))+.6*sst(0,1,b(.42,.14))
+    return at
+HEART=sym([(0,.92,1),(-.66,.3),(-.95,-.22),(-.89,-.63),(-.56,-.86),(-.22,-.76),(0,-.46,1)])
+def scaled(pts,r): return [(p[0]*r,p[1]*r,*p[2:]) for p in pts]
+def heart(r,w=4.2):
+    """Cel-shaded heart around the origin; r is half its width."""
+    shade=scaled([(.89,-.63),(.95,-.22),(.66,.3),(0,.92,1),(-.36,.6),(.1,.5),(.52,.14),(.8,-.28)],r)
+    shine=scaled([(-.72,-.3),(-.7,-.55),(-.5,-.68),(-.36,-.62),(-.54,-.48),(-.6,-.28)],r)
+    return S.paint(scaled(HEART,r),"heart",sh=[shade],hi=[shine],w=w)
+def floater(r,t0,life,x0,y0,x1,y1,sway=8,w=3.2):
+    """Small heart that pops up at t0, drifts to the end point and shrinks away. It may run across the loop seam."""
+    def u(t): return min(1,((t-t0)%T)/life)
+    def pos(t): e=1-(1-u(t))**1.7; return x0+(x1-x0)*e+sway*math.sin(TAU*u(t)*1.1),y0+(y1-y0)*e
+    def size(t): v=u(t); return 100*(sst(0,.14,v)*(1+.25*math.sin(math.pi*sst(.08,.3,v))))*(1-sst(.72,1,v))
+    return G(heart(r,w),p=F(pos,4),s=F(lambda t:(size(t),)*2,3),r=F(lambda t:10*math.sin(TAU*u(t)*1.1+x0),6),o=gate(lambda t:0<u(t)<1))
+class Smitten(Act):
+    """Adds blushing cheeks and eyes that close in a happy arc. `beam` takes the frame and the side (-1 or 1)."""
+    blush=staticmethod(zero); beam=staticmethod(lambda t,side:0); eyes=staticmethod(lambda t:True)
+    def eye(s,S,x,y,rx,side):
+        beam=lambda t:s.beam(t,side); own=s.lid
+        s.lid=lambda t:max(own(t),min(1,2*beam(t)))
+        ball=Act.eye(s,S,x,y,rx,side); s.lid=own
+        def arc(t): b=2*beam(t)-1; return [(rx*.95*i,4-b*h) for i,h in ((-1,-3),(-.55,9),(0,14),(.55,9),(1,-3))]
+        cheek=G(D(el(0,0,14.5,8.5),BLUSH),*[D([(i-1.5,3),(i+1.5,-3)],None,"#d95f5c",2,closed=False) for i in (-5,0,5)],p=(x+side*15,y+34),o=F(lambda t:88*s.blush(t),5))
+        return G(cheek,G(ball,o=gate(lambda t:beam(t)<=.5 and s.eyes(t))),G(D(A_(arc,.25),None,S.line,4.6,closed=False),p=(x,y),o=gate(lambda t:beam(t)>.5 and s.eyes(t))))
+def jointed_wing(pose):
+    """Left wing with a round elbow, for poses that bend too sharply for limb(). Pose is the same as for limb()."""
+    top=(-106,270)
+    def bones(t): ex,ey,wx,wy,_=pose(t); return [top,(ex,ey),(wx,wy)]
+    def lit(t): return [(x-2.5,y-4.5) for x,y in bones(t)]
+    def forearm(t): (ex,ey),(wx,wy)=bones(t)[1:]; return math.degrees(math.atan2(wy-ey,wx-ex))-90
+    turns=[forearm(t) for t in range(T+1)]
+    for i in range(1,T+1): turns[i]-=360*round((turns[i]-turns[i-1])/360)
+    def line(pts,c,w): return D(F(pts,3),None,c,w,closed=False)
+    def fold(t):
+        """Inner side of the elbow: direction of the crease, its outer end and the bend from 0 to 1."""
+        (ax,ay),(ex,ey),(wx,wy)=bones(t); a,b=math.dist((ax,ay),(ex,ey)),math.dist((wx,wy),(ex,ey))
+        x,y=(ax-ex)/a+(wx-ex)/b,(ay-ey)/a+(wy-ey)/b; h=math.hypot(x,y) or 1
+        return x/h,y/h,min(36,19/max(.2,math.sqrt(max(0,1-h*h/4)))),sst(.7,1.3,h)
+    def crease(t): (ex,ey),(x,y,l,_)=bones(t)[1],fold(t); return [(ex+x*l,ey+y*l),(ex+x*l*.6-y*1.5,ey+y*l*.6+x*1.5),(ex+x*l*.12,ey+y*l*.12)]
+    hand=G(*glove(),r=F(lambda t:pose(t)[4]-turns[t],3))
+    cuff=G(S.paint([(-23,-16,1),(23,-16,1),(24,4,1),(-24,4,1)],"leather"),D([(-19,-11),(0,-10),(19,-11)],None,P["leather"][2],2.4,closed=False))
+    return G(line(bones,S.line,45),line(bones,P["leather"][1],36.6),line(lit,P["leather"][0],27),G(line(crease,S.line,3.6),o=F(lambda t:100*fold(t)[3],3)),G(hand,cuff,p=F(lambda t:bones(t)[2],3),r=F(lambda t:turns[t],3)))
+def heart_eyes():
+    """The goggles drop over the eyes and the lenses fill with hearts."""
+    drop=track((0,0),(12,0),(22,1.05),(27,.95),(32,1),(146,1),(151,1.05),(162,-.07),(170,0),(180,0))
+    on=lambda t:sst(25,36,t)-sst(140,149,t); up=lambda t:sst(18,38,t)-sst(146,168,t); awe=lambda t:sst(0,10,t)-sst(146,164,t)
+    thump=beat(36,34); pulse=lambda t:thump(t)*on(t)
+    class Wearer(Smitten):
+        def turn(s,d,goggles=False):
+            return F(lambda t:(d*1.7*s.yaw(t),d*1.7*s.pitch(t)+79*drop(t)),2) if goggles else Act.turn(s,d)
+    original=B.gog
+    def gog(S_,x,y,rx,ry,r):
+        left=x<390; c=(X(x),Y(y)); dx=(36 if left else -9)*Z; side=-1 if left else 1
+        lens=G(D(el(0,0,rx*.77*Z,ry*.69*Z),"#ffd9d6",S.line,2.5),G(heart(21,3.2),p=(0,1),s=F(lambda t:(96*on(t)+17*pulse(t),)*2,2)),p=(c[0],c[1]-3),o=F(lambda t:100*min(1,1.6*on(t)),3))
+        strap=G(S.paint([(0,-11),(side*52,-9),(side*52,9),(0,11)],"vest"),p=c,s=F(lambda t:(100*max(0,min(1,drop(t))),100),2))
+        return G(strap,original(S_,x,y,rx,ry,r),lens,a=c,p=F(lambda t:(c[0]+dx*drop(t),c[1]),2),s=F(lambda t:(100+17*min(1,drop(t))+5*pulse(t),)*2,2))
+    def clasp(flip):
+        hold=(-130,326,-36,304,-158); return lambda t:(lambda p:(p[0],p[1]+3*pulse(t),p[2],p[3]-2*pulse(t),p[4]+flip*4*osc(36)(t)*up(t)))(lerp(REST,hold,up(t)))
+    A=Wearer(size=.9,over=(-1,1),left=clasp(1),right=clasp(-1),eyes=lambda t:drop(t)<.75,blush=up,talk=lambda t:.45*awe(t)+.45*up(t)+.12*pulse(t),brow=lambda t:8*awe(t),browo=lambda t:awe(t)*(1-sst(12,18,t)),
+        lid=blinks(172),pitch=lambda t:-1*awe(t),headr=lambda t:5*up(t)*osc(72,.1)(t),headp=lambda t:(0,5*(sst(18,23,t)-sst(24,34,t))-2*up(t)),
+        rootr=lambda t:2.4*up(t)*osc(72)(t),squash=lambda t:1.3*osc(90)(t)*(1-up(t))+3*awe(t)*(1-sst(14,20,t))-5*(sst(18,23,t)-sst(24,34,t))+2.4*pulse(t))
+    with drawn_with(gog=gog): body=perform(A)
+    return G(body,floater(19,38,54,-120,120,-196,52),floater(23,56,56,124,130,194,62),floater(17,76,52,-140,190,-214,128),floater(17,92,50,140,200,212,140),floater(19,102,52,-120,120,-196,52),floater(15,114,46,124,120,188,56))
+def blown_kiss():
+    """A kiss is thrown from the beak and grows on its way out."""
+    raise_=lambda t:sst(0,20,t); throw=lambda t:sst(46,64,t); back=lambda t:sst(136,164,t)
+    wink=lambda t:sst(16,26,t)-sst(140,150,t); smack=lambda t:sst(24,32,t)-sst(44,49,t); after=lambda t:sst(62,76,t)-sst(140,160,t)
+    KISS=(-112,312,-46,252,-146); OUT=(-146,276,-178,216,-222)
+    def wing(t):
+        p=lerp(lerp(lerp(REST,KISS,raise_(t)),OUT,throw(t)),(*REST[:4],REST[4]-360),back(t))
+        arc=math.sin(math.pi*throw(t)); return p[0]-6*arc,p[1]+6*arc,p[2]-14*arc,p[3]+12*arc,p[4]+7*after(t)*osc(28)(t)
+    arm=B.arm; original=B.beak_part
+    def beak_part(S_,talk):
+        c=(X(410),Y(400)); return G(original(S_,talk),a=c,s=F(lambda t:(100-24*smack(t),100+10*smack(t)),2))
+    A=Smitten(size=.86,root=lambda t:(62+5*smack(t)-9*(sst(46,56,t)-sst(84,130,t)),0),right=(lambda t:-5*after(t)-2*osc(90,.1)(t),),blush=lambda t:.95*(sst(8,28,t)-sst(150,174,t)),
+        beam=lambda t,side:max(wink(t) if side<0 else 0,smack(t)),yaw=lambda t:-1.9*(sst(16,54,t)-sst(138,162,t)),gaze=lambda t:(-5*after(t),-3*after(t)),lid=blinks(168),
+        talk=lambda t:.5*(sst(46,52,t)-sst(56,66,t))+.5*after(t),headr=lambda t:6*smack(t)-7*(sst(46,58,t)-sst(138,164,t)),headp=lambda t:(5*smack(t)-9*(sst(46,56,t)-sst(80,130,t)),4*smack(t)),
+        rootr=lambda t:2.5*smack(t)-3*(sst(46,58,t)-sst(90,140,t)),squash=lambda t:1.3*osc(90)(t)*(1-wink(t))-3*smack(t)+4*(sst(46,52,t)-sst(54,70,t)))
+    fly=lambda t:max(0,min(1,(t-47)/55))
+    def pos(t): u=1-(1-fly(t))**2; return 80*(1-u)**2-2*118*u*(1-u)-150*u*u,246*(1-u)**2+2*262*u*(1-u)+114*u*u-5*math.sin(TAU*(t-102)/40)*sst(98,112,t)
+    size=lambda t:(12+88*(1-(1-fly(t))**1.6))*sst(46,50,t)*(1+.09*beat(30,102)(t)*sst(98,104,t))*(1+.16*(sst(132,139,t)-sst(139,143,t)))
+    kiss=G(heart(76,4.6),p=F(pos,3),s=F(lambda t:(size(t),)*2,3),r=F(lambda t:-14+8*math.sin(TAU*(t-47)/70),4),o=gate(lambda t:46<t<143))
+    burst=[floater(r,141,32,-150+.4*x,112+.4*y,-150+x,112+y,0) for r,x,y in ((20,-64,-52),(16,8,-74),(21,62,-34),(15,-76,28),(19,-12,62),(14,52,40))]
+    trail=[floater(15,70,36,-112,212,-176,262,4),floater(12,80,34,-150,190,-214,226,4)]
+    with drawn_with(beak_part=beak_part,arm=lambda S_,right,r:arm(S_,right,r) if right else None): body=on_top(perform(A),jointed_wing(wing))
+    return G(body,*trail,kiss,*burst)
+def trim(a,b): return dict(ty="tm",s=val(a),e=val(b),o=val(0),m=1)
+def travel(b):
+    """Function from 0..1 to the point at that share of the length of a closed bezier, starting at its first vertex."""
+    out=[]; n=len(b["v"])
+    for i in range(n):
+        j=(i+1)%n; p0,p3=b["v"][i],b["v"][j]; p1=[p0[c]+b["o"][i][c] for c in (0,1)]; p2=[p3[c]+b["i"][j][c] for c in (0,1)]
+        for m in range(60):
+            u=m/60; out.append(tuple((1-u)**3*p0[c]+3*u*(1-u)**2*p1[c]+3*u*u*(1-u)*p2[c]+u**3*p3[c] for c in (0,1)))
+    out.append(tuple(b["v"][0])); ln=[0]
+    for a,c in zip(out,out[1:]): ln.append(ln[-1]+math.dist(a,c))
+    def at(f):
+        d=max(0,min(1,f))*ln[-1]; i=next((i for i in range(1,len(ln)) if ln[i]>=d),len(ln)-1); u=(d-ln[i-1])/(ln[i]-ln[i-1] or 1)
+        return lerp(out[i-1],out[i],u)
+    return at
+def skywriting():
+    """A plane writes a heart into the sky around Skipper."""
+    C=(0,243); pts=[(x+C[0],y+C[1],*c) for x,y,*c in scaled(HEART,198)]
+    route=travel(bez(pts)); go=lambda t:max(0,min(1,(t-2)/72)); done=lambda t:sst(72,86,t)-sst(160,176,t); thump=beat(34,86)
+    def heading(t):
+        a,b=route(go(t)-.012),route(go(t)+.012); return math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))+90
+    turns=[heading(t) for t in range(T+1)]
+    for i in range(1,T+1):
+        while turns[i]-turns[i-1]>180: turns[i]-=360
+        while turns[i]-turns[i-1]<-180: turns[i]+=360
+    smooth=lambda t:sum(turns[max(0,min(T,t+i))] for i in range(-3,4))/7
+    def smoke(c,w): return G(dict(D(pts,None,c,w),it=[geo(pts),trim(F(lambda t:100*sst(152,177,t),2),F(lambda t:100*max(0,go(t)-.02),2)),st(c,w),D(pts)["it"][-1]]))
+    sky=G(G(D(pts,"#ffc2c4"),o=F(lambda t:100*(sst(73,83,t)-sst(148,158,t)),4)),smoke(S.line,27),smoke("#ff7f8a",18.5),G(smoke("#ffd0d0",5),p=(-2,-3)),
+        a=C,p=C,s=F(lambda t:(100+2.5*thump(t)*done(t),)*2,3))
+    plane=G(S.paint([(-15,24),(15,24),(17,34),(-17,34)],"plane",w=3.4),S.paint([(-8,-26),(8,-26),(8,10),(4,36),(-4,36),(-8,10)],"plane",w=3.4),
+        S.paint([(-42,-14),(42,-14),(45,-5),(40,5),(-40,5),(-45,-5)],"plane",sh=[[(-44,-2),(44,-2),(40,5),(-40,5)]],w=3.4),D([(-30,-13,1),(-22,-13,1),(-22,4,1),(-30,4,1)],P["scarf"][0]),D([(30,-13,1),(22,-13,1),(22,4,1),(30,4,1)],P["scarf"][0]),
+        S.paint(el(0,-2,6.5,8),"lens",w=2.6),G(D(el(0,0,19,3.4),P["scarf"][0],S.line,2.2),p=(0,-31),s=F(lambda t:(100 if t//3%2 else 55,100),3)),S.paint(el(0,-30,5,5),"brass",w=2.4),
+        p=F(lambda t:route(go(t)),2),r=F(smooth,2),o=gate(lambda t:2<=t<74))
+    follow=lambda t:sst(3,12,t)-sst(70,80,t)
+    def look(t): x,y=route(go(t)); dx,dy=x,y-340; d=math.hypot(dx,dy) or 1; return dx/d*follow(t),dy/d*follow(t)
+    OPEN_=(-142,276,-186,226,150)
+    def wing(t): return (lambda p:(*p[:4],p[4]+7*done(t)*osc(34)(t)))(lerp(REST,OPEN_,done(t)))
+    A=Smitten(size=.72,over=(-1,1),left=wing,right=wing,blush=done,beam=lambda t,side:sst(74,80,t)-sst(164,170,t),gaze=lambda t:(5.5*look(t)[0],6*look(t)[1]),yaw=lambda t:2*look(t)[0],pitch=lambda t:1.8*look(t)[1]-.8*done(t),
+        headr=lambda t:6*look(t)[0]+3*done(t)*osc(68)(t),headp=lambda t:(3*look(t)[0],0),talk=lambda t:.35*follow(t)+.7*done(t),lid=blinks(170),squash=lambda t:1.4*osc(90)(t)+2.5*done(t)*thump(t))
+    return G(sky,plane,perform(A),floater(17,82,48,-112,200,-136,112),floater(17,92,48,112,200,136,112),floater(14,106,44,-78,170,-62,124,4),floater(14,114,40,78,170,62,124,4))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
-   ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying)]
+   ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying),
+   ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting)]
