@@ -1034,10 +1034,86 @@ def road_works():
         glow=A_(lambda t:100*(lambda u:sst(0,.1,u)-sst(.42,.58,u))((t/60+ph)%1),5)
         return G(S.paint(rc(x,y0-5,36,14,3),"dark"),S.paint(el(x,y0-28,19),"orange"),G(D(el(x,y0-28,30),"#ffd34d",o=45),D(el(x,y0-28,19),"#ffe680",S.line,4.2),D(el(x-5,y0-34,6),"#ffffff"),o=glow))
     return G(perform(A,hatted_head(A,lambda t:4*push(t)),[sign]),legs,board,lamp(-180,0),lamp(188,.5))
+# --- nervous laugh ----------------------------------------------------------------
+def span(a,b,c,d): return lambda t:sst(a,b,t)-sst(c,d,t)
+class Nervous(Act):
+    """`fright` shrinks the pupils and `grin` opens the smile."""
+    fright=grin=staticmethod(zero)
+    def eye(s,S,x,y,rx,side):
+        ry=53*k; u=[-1,-.62,0,.62,1]
+        def line(t):
+            l=min(1,max(0,s.lid(t)))
+            return [(rx*i,o+(c-o)*l) for i,o,c in zip(u,(-2,-44*k,-56*k,-44*k,-2),(3,8,10,8,3))]
+        def cover(t): return [(rx*1.02*i,o) for i,o in zip(u,(-3,-46*k,-58*k,-46*k,-3))]+line(t)[::-1]
+        def pup(t): gx,gy=s.gaze(t); return gx*min(1,rx/20)*(1+.5*s.fright(t))+1,2+gy
+        ball=G(D(el(0,0,rx,ry),"#ffffff",mix(P["white"][1],S.line,.35),1.6),
+            G(D(el(0,0,rx*.73,42*k),"#0b0a0c"),D(el(0,9,rx*.5,18*k),"#3b4249"),D(el(0,5,rx*.47,19*k),"#0b0a0c"),D(rc(2.2,-8,max(3,rx*.28),27*k,2),"#ffffff"),
+              p=A_(pup,.2),s=A_(lambda t:(100-38*s.fright(t),)*2,1)),
+            s=A_(lambda t:(100,100-52*sst(.5,1,s.lid(t))),1.5),o=A_(lambda t:0 if s.lid(t)>.95 else 100,2))
+        brow=G(D([(-rx*.66,3),(0,-3),(rx*.66,1)],None,S.line,4.4,closed=False),p=(0,-ry-9),r=F(lambda t:side*s.brow(t),5),o=F(lambda t:100*s.browo(t),5))
+        return G(ball,D(A_(cover,.25),P["white"][0]),D(A_(line,.25),None,S.line,4.2,closed=False),brow,p=(x,y))
+def smile(A):
+    """Wide open beak with raised corners."""
+    d=lambda t:10+62*A.grin(t)
+    def bowl(pad): return A_(lambda t:q([(330-pad,384),(352-pad*.6,402+d(t)*.45+pad*.6),(410,406+d(t)+pad),(470+pad*.6,402+d(t)*.45+pad*.6),(492+pad,384),(452,398),(410,404),(368,398)]),.3)
+    tongue=A_(lambda t:q([(376,402+d(t)*.62),(410,402+d(t)*.5),(446,402+d(t)*.62),(430,403+d(t)*.9),(410,405+d(t)*.95),(390,403+d(t)*.9)]),.4)
+    up=q([(318,378),(366,364),(416,338),(460,362),(504,378),(484,396),(450,408),(410,414),(370,408),(338,396)])
+    return G(S.paint(bowl(13),"beak"),D(bowl(0),P["mouth"][0],S.line,3.2),D(tongue,P["mouth"][2]),
+        S.paint(up,"beak",sh=[q([(318,378),(338,396),(370,408),(410,414),(450,408),(484,396),(504,378),(460,394),(410,400),(362,394)])],hi=[q([(384,372),(414,350),(434,359),(420,374),(398,385)])]),p=A.turn(5))
+def smiling_head(A):
+    hd=B.head(S,A); it=hd["it"]  # front to back: goggles, trim, beak, mask
+    cheeks=G(*[D(E(x,424,w,27),"#ee7d62") for x,w in ((262,40),(534,32))],p=A.turn(4),o=55)
+    it[2:3]=[smile(A),cheeks]
+    return hd
+def drop(w):
+    o=[(0,-1.45*w,1),(.6*w,-.4*w),(.86*w,.3*w),(0,w),(-.86*w,.3*w),(-.6*w,-.4*w)]
+    return G(D(o,"#8fd3f5"),D([(.6*w,-.4*w),(.86*w,.3*w),(0,w),(-.6*w,.72*w),(.3*w,.45*w)],"#58a9d8"),D(el(-.34*w,.16*w,.17*w,.34*w),"#e6f7ff"),D(o,None,S.line,3.4))
+def steam_puff(w):
+    def lobes(paint): return G(paint,*[el(a*w,b*w,c*w) for a,b,c in ((-.62,.22,.5),(-.12,-.3,.62),(.5,-.12,.56),(.62,.34,.4),(0,.36,.5))])
+    return G(lobes(st(S.line,6.6)),lobes(fl("#e2d6c0")),G(lobes(fl("#fffaf0")),p=(-.04*w,-.14*w),s=(90,86)))
+def emit(node,start,dur,pos,size):
+    """Show a node for `dur` frames per loop, with position and scale driven by its progress from 0 to 1."""
+    def u(t): return min(1,((t-start)%T)/dur)
+    return G(node,p=A_(lambda t:pos(u(t)),.5),s=A_(lambda t:(size(u(t)),)*2,1),o=A_(lambda t:100 if size(u(t))>6 else 0))
+def gripping_arm(A,tug):
+    """Sharply bent arm: the forearm is drawn over the upper arm, which `limb` cannot fold this far."""
+    shoulder=(-104,268)
+    def elbow(t): return -166-18*tug(t),320+10*tug(t)
+    def wrist(t): return -84-38*tug(t),286+17*tug(t)
+    def along(a,b):
+        dx,dy=b[0]-a[0],b[1]-a[1]; d=math.hypot(dx,dy); return dx/d,dy/d
+    def tube(a,b,wa,wb):
+        ux,uy=along(a,b)
+        return [(a[0]+uy*wa,a[1]-ux*wa),(a[0]-ux*wa,a[1]-uy*wa),(a[0]-uy*wa,a[1]+ux*wa),(b[0]-uy*wb,b[1]+ux*wb),(b[0]+ux*wb,b[1]+uy*wb),(b[0]+uy*wb,b[1]-ux*wb)]
+    def fore(t): p=tube(elbow(t),wrist(t),23,22); return p[:3]+[(*p[3],1),(*p[5],1)]
+    def across(t,f,w):
+        b,c=elbow(t),wrist(t); ux,uy=along(b,c); return b[0]+(c[0]-b[0])*f-uy*w,b[1]+(c[1]-b[1])*f+ux*w
+    def strip(*pts,corner=()): return A_(lambda t:[(*across(t,f,w),*corner) for f,w in pts],.5)
+    def angle(t): ux,uy=along(elbow(t),wrist(t)); return math.degrees(math.atan2(-ux,uy))
+    hand=G(S.paint([(12,2),(27,6),(33,18),(25,25),(13,20)],"feather"),S.paint([(-17,-12),(17,-12),(21,12),(15,35),(3,44),(-11,39),(-20,18)],"feather"),
+        D([(0,22),(1,37)],None,P["feather"][2],2,closed=False),D([(9,20),(9,33)],None,P["feather"][2],2,closed=False),p=A_(wrist),r=A_(angle))
+    return G(S.paint(A_(lambda t:tube(shoulder,elbow(t),17,23),.5),"leather"),hand,S.paint(A_(fore,.5),"leather",sh=[strip((0,21),(.5,21),(.7,21),(.7,10),(.2,10))]),
+        S.paint(strip((.72,-24),(1.02,-25),(1.02,25),(.72,24),corner=(1,)),"leather"),D(strip((.8,-20),(.8,20)),None,P["leather"][2],2.4,closed=False),
+        a=(0,465),p=(0,480),s=F(lambda t:(100-A.squash(t)*.8,100+A.squash(t)),3))
+def open_scarf(tug):
+    """Scarf loop stretched by the wing, with the dark neck showing behind it."""
+    def follow(at,tol=.4): return A_(lambda t:at(-44-40*tug(t),272+20*tug(t),tug(t)),tol)
+    return G(S.paint(follow(lambda x,y,e:[(-58,226),(x-14,y-20),(x-6,y+10),(x+30,y+16),(26,292),(60,264),(56,230)]),"scarf"),
+        D(follow(lambda x,y,e:[(-50,224),(x+4,y-16),(x+12,y-5),(x+36,y-5+3*e),(18,254+12*e),(48,228)]),P["feather"][1],S.line,3),
+        D(follow(lambda x,y,e:[(x+2,y+3),(x+32,y+7),(20,274+8*e),(50,248)]),None,P["scarf"][1],2.6,closed=False))
+def nervous_laugh():
+    tug=add(span(12,24,52,64),span(114,126,152,166)); gulp=span(86,94,98,108)
+    gaze=track((0,(-8,0)),(22,(-8,0)),(28,(8,0)),(52,(8,0)),(58,(-8,0)),(84,(-8,0)),(92,(0,-1)),(112,(0,-1)),(118,(8,-1)),(152,(8,-1)),(160,(-8,0)),(180,(-8,0)))
+    A=Nervous(left=False,fright=lambda t:.8,gaze=gaze,grin=lambda t:.24+.4*tug(t)-.14*gulp(t),brow=lambda t:26,browo=lambda t:1,lid=blinks(92),yaw=lambda t:.22*gaze(t)[0],
+        headr=lambda t:.35*gaze(t)[0]+5*tug(t),headp=lambda t:(8*tug(t),-9*tug(t)+12*gulp(t)),squash=lambda t:1.2*osc(90)(t)+2*tug(t)-4*gulp(t))
+    slide=lambda u:100*(sst(0,.2,u)-sst(.75,1,u)); swell=lambda u:100*(sst(-.1,.4,u)-sst(.6,1,u))
+    sweat=G(emit(drop(20),20,105,lambda u:(108+5*u,66+92*u),slide),emit(drop(18),95,95,lambda u:(-104-4*u,70+80*u),slide))
+    steam=G(*[emit(steam_puff(w),start+lag,46,lambda u,dx=dx:(-78-dx*u,258-76*u),swell) for start in (18,42,120) for w,lag,dx in ((24,0,104),(16,6,60))])
+    return G(perform(A,G(open_scarf(tug),smiling_head(A),sweat)),gripping_arm(A,tug),steam)
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
    ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying),
    ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting),("laughing","Laughing",laughing),
-   ("jackhammer","Jackhammer",jackhammer),("road-works","Road works",road_works)]
+   ("jackhammer","Jackhammer",jackhammer),("road-works","Road works",road_works),("nervous-laugh","Nervous laugh",nervous_laugh)]
