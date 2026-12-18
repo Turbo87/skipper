@@ -8,6 +8,8 @@ The GIFs are 384 px wide and run at 25 fps, for sharing as message attachments.
 """
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 import gzip
 import json
 import math
@@ -109,6 +111,23 @@ def sticker_sources(path):
                     yield Path(name).stem, pack.read(name)
 
 
+def export_sticker(output, slug, raw):
+    prefix, sep, suffix = slug.partition("-")
+    if sep and prefix.isdigit():
+        slug = suffix
+    source = gzip.decompress(raw).decode("utf-8")
+    doc = json.loads(source)
+    count = round(doc["op"] - doc["ip"])
+    with LottieAnimation.from_data(data=source) as animation:
+        box = framing(animation, count)
+        images, delays = sample_loop(animation, count, doc["fr"], box, SIZE, FPS)
+    frames, colors, index = index_frames(images, COLORS)
+    out = output / f"skipper-{slug}.gif"
+    write_loop(out, frames, colors, index, delays)
+    verify(out, frames, delays)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Telegram sticker ZIP or directory of .tgs files")
@@ -118,21 +137,10 @@ def main():
     sources = list(sticker_sources(args.source))
     if not sources:
         parser.error("the input contains no .tgs files")
-    for slug, raw in sources:
-        prefix, sep, suffix = slug.partition("-")
-        if sep and prefix.isdigit():
-            slug = suffix
-        source = gzip.decompress(raw).decode("utf-8")
-        doc = json.loads(source)
-        count = round(doc["op"] - doc["ip"])
-        with LottieAnimation.from_data(data=source) as animation:
-            box = framing(animation, count)
-            images, delays = sample_loop(animation, count, doc["fr"], box, SIZE, FPS)
-        frames, colors, index = index_frames(images, COLORS)
-        out = args.output / f"skipper-{slug}.gif"
-        write_loop(out, frames, colors, index, delays)
-        verify(out, frames, delays)
-        print(out, out.stat().st_size, flush=True)
+    slugs, raws = zip(*sources)
+    with ProcessPoolExecutor() as pool:
+        for path in pool.map(partial(export_sticker, args.output), slugs, raws):
+            print(path, path.stat().st_size, flush=True)
 
 
 if __name__ == "__main__":
