@@ -14,5 +14,6 @@
   "blizzard": {"name": "Blizzard", "emoji": ["🌨️"], "still": 0.6},
   "snowman": {"name": "Snowman", "emoji": ["⛄", "☃️"], "still": 0.4},
   "cool": {"name": "Cool", "emoji": ["😎"]},
-  "thank-you": {"name": "Thank you", "emoji": ["🙏"]}
+  "thank-you": {"name": "Thank you", "emoji": ["🙏"]},
+  "thumbs-up": {"name": "Thumbs up", "emoji": ["👍"]}
 }

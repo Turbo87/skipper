@@ -20,7 +20,7 @@ class Act:
     """Every attribute is a function of the frame number."""
     yaw=pitch=lid=slant=brow=browo=talk=headr=sit=staticmethod(zero)
     gaze=headp=root=staticmethod(lambda t:(0,0)); squash=staticmethod(lambda t:1.5*osc(90)(t)); rootr=footr=footy=staticmethod(zero)
-    size=1; left=right=None; over=(); feet_front=False
+    size=1; left=right=joy=None; over=(); feet_front=False
     def __init__(s,**kw): s.__dict__.update(kw)
     def turn(s,d,goggles=False):
         g=1.7 if goggles else 1
@@ -36,7 +36,11 @@ class Act:
             G(D(el(0,0,rx*.73,42*k),"#0b0a0c"),D(el(0,9,rx*.5,18*k),"#3b4249"),D(el(0,5,rx*.47,19*k),"#0b0a0c"),D(rc(2.2,-8,max(3,rx*.28),27*k,2),"#ffffff"),p=A_(pup,.2)),
             s=A_(lambda t:(100,100-52*sst(.5,1,s.lid(t))),1.5),o=A_(lambda t:0 if s.lid(t)>.95 else 100,2))
         br=G(D([(-rx*.62,2),(0,-3),(rx*.62,1)],None,S.line,3.2,closed=False),p=(0,-ry-8),r=F(lambda t:side*s.brow(t),5),o=F(lambda t:100*s.browo(t),5))
-        return G(ball,D(A_(cover,.25),P["white"][0]),D(A_(line,.25),None,S.line,3.1,closed=False),br,p=(x,y))
+        e=G(ball,D(A_(cover,.25),P["white"][0]),D(A_(line,.25),None,S.line,3.1,closed=False),br,p=(x,y))
+        if not s.joy: return e
+        # Between the two `joy` frames the eyes are closed in a happy arc.
+        a,b=s.joy; arc=D([(-rx,5),(-rx*.55,-7),(0,-11),(rx*.55,-7),(rx,5)],None,S.line,5,closed=False)
+        return G(G(e,o=K([(0,100),(a,0),(b,100),(T,100)],hold=True)),G(arc,p=(x,y),o=K([(0,0),(a,100),(b,0),(T,0)],hold=True)))
 # --- bendable arm: rest positions are for the viewer's left side ---------------
 SH=(-100,262); REST=(-127,300,-136,330,10)
 def limb(pose,side):
@@ -72,7 +76,7 @@ def arms(A):
         elif isinstance(pose,tuple): out.append(B.arm(S,side>0,F(pose[0],3)))
         else: out.append(None)
     return out
-def perform(A,head_node=None):
+def perform(A,head_node=None,front=()):
     ab=(0,465); n=(0,Y(505)); al,ar=arms(A)
     limbs={s:limb(p,s) for p,s in ((A.left,-1),(A.right,1)) if callable(p)}
     under=[v for s,v in limbs.items() if s not in A.over]; above=[v for s,v in limbs.items() if s in A.over]
@@ -81,7 +85,7 @@ def perform(A,head_node=None):
     hd=head_node or B.head(S,A)
     sitting=lambda g:G(g,p=F(lambda t:(0,A.sit(t)),4))
     H=lambda c:G(c,a=n,p=F(hp,3),r=F(A.headr,3))
-    upper=sitting(G(B.body(S,al,ar,feet=False),*under,H(hd),*above))
+    upper=sitting(G(B.body(S,al,ar,feet=False),*under,H(hd),*above,*front))
     root=G(*((upper,feet) if A.feet_front else (feet,upper)),a=ab,s=F(lambda t:(A.size*(100-A.squash(t)*.8),A.size*(100+A.squash(t))),3),
         p=F(lambda t:(A.root(t)[0],480+A.root(t)[1]),3),r=F(A.rootr,4))
     return root
@@ -575,7 +579,40 @@ def thank_you():
         arm_=limb(pose,side); (arm_["it"][0] if side>0 else arm_)["it"].pop(-2); arms_.append(arm_)
     return on_top(perform(A),hands,*arms_,
         sparkle(-164,176,32,66,108),sparkle(166,148,38,74,122),sparkle(-190,258,22,82,118),sparkle(188,240,25,62,98))
+# --- approval -------------------------------------------------------------------
+def thumbs_up():
+    """A marshalling paddle twirls from its star to a thumbs-up."""
+    def overshoot(a,b,t): x=max(0,min(1,(t-a)/(b-a)))-1; return 1+1.9*x**3+.9*x*x
+    turn=lambda t:math.cos(math.radians(180+540*overshoot(20,62,t)+180*sst(140,164,t)))
+    on=lambda t:sst(44,62,t)-sst(138,156,t); watch=lambda t:sst(10,22,t)-sst(62,72,t); hop=lambda t:abs(math.sin(TAU*sst(84,120,t)))
+    lift=lambda t:-14*(sst(8,22,t)-sst(54,62,t))-9*hop(t)
+    flips=[0]+[t for t in range(1,T) if (turn(t)>0)!=(turn(t-1)>0)]+[T]
+    def side(front): return K([(t,100 if (turn(t)>0)==front else 0) for t in flips],hold=True)
+    I=Style(4.6,pal=dict(go=("#4f9a5b","#357443","#7cc184"))); C=P["scarf"]
+    def disc(role): return G(I.paint(el(0,0,96),"brass"),I.paint(el(0,0,84),role,w=3))
+    def finger(i): y=-12.25+17.5*i; x=(40,44,42,36)[i]; return G(D(rc((x-4)/2,y,x+4,18.5,8.4),C[0],S.line,3.2),D([(6,y-3.5),(x-12,y-3.5)],None,C[2],2.6,closed=False))
+    sign=G(S.paint([(-36,-8),(-22,-24),(8,-26),(32,-18),(38,12),(30,42),(0,50),(-26,44),(-40,20)],"scarf",sh=[[(-40,20),(-26,44),(0,50),(30,42),(0,40),(-22,30)]],w=3.75),
+        S.paint([(-31,6),(-32,-20),(-22,-42),(-22,-62),(-9,-77),(8,-70),(10,-50),(4,-32),(10,-14),(2,8)],"scarf",hi=[[(-18,-58),(-9,-69),(-5,-64),(-12,-52),(-17,-34),(-22,-28)]],w=3.75),
+        D([(-32,4),(-29,-14),(-8,-18),(6,-14),(6,14),(-20,20)],C[0]),*[finger(i) for i in range(4)],p=(-2,13),s=(112,112))
+    star=S.paint([(r*math.sin(math.pi*i/5),-r*math.cos(math.pi*i/5),1) for i in range(10) for r in ((56,24)[i%2],)],"brass")
+    # Edge-on, only the rim is drawn, because the squeezed outlines of the faces would flicker.
+    paddle=G(D(rc(0,0,12,186,5),P["brass"][1],S.line,4.6),G(G(disc("go"),sign,o=side(True)),G(disc("leather"),star,o=side(False)),
+        s=A_(lambda t:(100*abs(turn(t)) if abs(turn(t))>.12 else 0,100),1.5)),p=(0,82))
+    # The palm sits behind the pole while fingers and thumb close over it, and all of it sways around the grip.
+    x0,grip=-222,312
+    def held(*n): return G(*n,p=(0,grip))
+    palm=S.paint([(-14,-19),(6,-24),(30,-20),(34,0),(30,20),(6,23),(-14,19)],"feather")
+    fingers=[S.paint([(-16,-15),(4,-15),(16,-12),(18,-4),(16,1),(19,7),(15,13),(13,20),(2,24),(-14,23),(-22,16),(-20,10),(-25,4),(-21,-2),(-24,-9)],"feather"),
+        *[D([(-17,y-1),(-2,y),(13,y)],None,P["feather"][2],2.2,closed=False) for y in (0,12)]]
+    thumb=S.paint([(27,-10),(16,-9),(-6,-16),(-13,-23),(-7,-30),(6,-28),(24,-22)],"feather",hi=[[(-6,-25),(4,-24),(14,-20),(2,-21)]])
+    held_paddle=G(held(palm),S.paint(rc(0,322,15,304,6),"fur"),paddle,held(*fingers,thumb),a=(0,grip),p=A_(lambda t:(x0,grip+lift(t))),r=A_(lambda t:-2+2.2*osc(90)(t)*on(t),.2))
+    def hold(t): y=grip+lift(t); return -147,(y-2+(SH[1]+y)/2)/2,-196,y,90
+    sleeve=limb(hold,-1); sleeve["it"].pop(3)
+    def hip(t): return tuple(a+(b-a)*on(t) for a,b in zip(REST,(-160,306,-124,342,-62)))
+    return perform(Act(size=.84,root=lambda t:(54,0),left=False,right=hip,joy=(88,130),lid=blinks(26,166),gaze=lambda t:(-5*watch(t),-3*watch(t)),yaw=lambda t:-1.8*watch(t),pitch=lambda t:-1.6*on(t),
+        headr=lambda t:-4*(sst(10,22,t)-sst(60,72,t))+4*on(t),headp=lambda t:(0,6*hop(t)),talk=lambda t:.8*on(t),squash=lambda t:1.3*osc(90)(t)+2*on(t)),front=(held_paddle,sleeve))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
-   ("thank-you","Thank you",thank_you)]
+   ("thank-you","Thank you",thank_you),
+   ("thumbs-up","Thumbs up",thumbs_up)]
