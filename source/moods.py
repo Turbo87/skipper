@@ -1,4 +1,5 @@
 """Mood set in the clean cel style: a pose description drives the traced rig."""
+from contextlib import contextmanager
 import faithful as B
 from faithful import *
 S=Style(4.2); P=S.pal; k=Z
@@ -292,5 +293,188 @@ def look_around():
     A=Act(lid=blinks(82,170),gaze=lambda t:(5*lead(t),-5*(ease(120,134,t)-ease(156,172,t))),headp=lambda t:(3.5*path(t),2.5*dip(t)-3*up(t)),headr=lambda t:2.2*path(t),
         rootr=lambda t:.9*path(t-3),talk=lambda t:.35*up(t))
     return perform(A,turned_head(A,yaw,pitch))
+# --- ice and snow ---------------------------------------------------------------
+P["plane"]=("#d8443a","#98261f","#ff8a70")
+DEEP,MID="#1d3d59","#5aa5d8"
+I=Style(4.2,line=DEEP,pal=dict(ice=("#b5e0f7","#74b7e0","#f2fbff"),snow=("#eef6fd","#b3d2ea","#ffffff"),block=("#9bd3f2","#5fa8d6","#d9f2ff")))
+COLD=("#b9ddf3","#83b7dc","#ffffff")
+def gate(on):
+    """Opacity that switches between 0 and 100 without fading."""
+    ks=[(0,100 if on(0) else 0)]
+    for t in range(1,T+1):
+        v=100 if on(t) else 0
+        if v!=ks[-1][1] or t==T: ks.append((t,v))
+    return K(ks,hold=True)
+@contextmanager
+def drawn_with(**parts):
+    """Replace parts of the traced front-facing drawing while a sticker is drawn."""
+    saved={n:getattr(B,n) for n in parts}
+    for n,v in parts.items(): setattr(B,n,v)
+    try: yield
+    finally:
+        for n,v in saved.items(): setattr(B,n,v)
+def cold_head(A,white=COLD):
+    """Head with a blue face, without changing the palette of the body."""
+    old=P["white"]; P["white"]=white
+    try: return B.head(S,A)
+    finally: P["white"]=old
+class Live(dict):
+    """Node that keeps its animation inside a frozen drawing."""
+def freeze(n,at):
+    """Copy of a drawing that holds the pose it has at the given frame."""
+    if isinstance(n,Live): return n
+    if isinstance(n,list): return [freeze(x,at) for x in n]
+    if not isinstance(n,dict): return n
+    if n.get("a")==1:
+        k=min(n["k"],key=lambda k:abs(k["t"]-at))["s"]
+        return dict(a=0,k=k[0] if len(k)==1 else k)
+    return {k:freeze(v,at) for k,v in n.items()}
+# --- effects ---------------------------------------------------------------------
+def tremble(amp,ph=0,per=12):
+    """Shiver that stays slow enough to read as a motion at 25 and 30 fps."""
+    return lambda t:amp(t)*math.sin(TAU*(t/per-ph))
+def shiver_marks(x,y,amp,n=2):
+    """Curved lines next to the body that show up while it shivers."""
+    one=lambda i:D([(x+15*i,y-30+6*i),(x+8+15*i,y),(x+15*i,y+30-6*i)],None,MID,6.5,closed=False)
+    return G(*[G(one(i),o=A_(lambda t,i=i:100*sst(.35,.8,amp(t-4*i)),4)) for i in range(n)],p=A_(lambda t:(2.5*tremble(amp,.5)(t),0),.5))
+def flying(node,t0,life,p0,p1,drop=0,spin=0,grow=.15,fade=.75):
+    """Node that travels from p0 to p1 and appears and vanishes by scaling. It may cross the loop seam."""
+    u=lambda t:min(1,((t-t0)%T)/life)
+    size=lambda t:100*sst(0,grow,u(t))*(1-sst(fade,1,u(t)))
+    return G(node,p=A_(lambda t:(p0[0]+(p1[0]-p0[0])*u(t),p0[1]+(p1[1]-p0[1])*u(t)+drop*u(t)*(u(t)-1)*4),.8),r=A_(lambda t:spin*u(t),1) if spin else 0,
+        s=A_(lambda t:(size(t),)*2,3),o=gate(lambda t:0<(t-t0)%T<life))
+def flake(r): return D(el(0,0,r),"#d3eafa",MID,max(2.4,r*.42))
+def cloud(r):
+    pts=[(-1,.15),(-.75,-.38),(-.25,-.6),(.3,-.72),(.75,-.35),(1,.1),(.7,.5),(.15,.55),(-.4,.6),(-.8,.5)]
+    return G(D([(x*r,y*r) for x,y in pts],"#f3faff",MID,3.4),D([(-.35*r,.2*r),(0,.32*r),(.3*r,.12*r)],None,"#a9d1ec",2.6,closed=False))
+def icicle(w,ln,line=3):
+    """Icicle that hangs down from the origin."""
+    return I.paint([(-w,-2),(w,-2),(w*.62,ln*.45),(0,ln,1),(-w*.6,ln*.5)],"ice",sh=[[(w*.2,0),(w,-2),(w*.62,ln*.45),(0,ln,1),(w*.2,ln*.5)]],hi=[[(-w*.6,3),(-w*.25,3),(-w*.2,ln*.45),(-w*.42,ln*.4)]],w=line)
+def snow_cap(h):
+    """Snow on top of the helmet; h is its thickness over time."""
+    top=[(-96,70,0),(-88,46,.45),(-52,30,.85),(-8,24,1),(38,29,.9),(72,45,.5),(84,66,0)]; low=[(62,58),(42,66),(18,54),(-6,60),(-32,53),(-56,64),(-76,62)]
+    edge=lambda t,dy:[(x*(1+.04*f*h(t)/20),y-f*h(t)+dy) for x,y,f in top]
+    return I.paint(A_(lambda t:edge(t,0)+low,.5),"snow",sh=[A_(lambda t:[(84,66),(72,48-.4*h(t)),(52,46-.4*h(t)),(20,44),(-40,44),(-90,60),(-96,70)]+low[::-1],.5)],w=4)
+def frost(x,y,rx,ry,r):
+    """Crust of frost in the lower part of a goggle lens on the forehead."""
+    return G(D([(-rx,-2),(-rx*.5,3),(-rx*.2,-5),(rx*.2,4),(rx*.55,-4),(rx,0),(rx*.72,ry*.72),(0,ry),(-rx*.72,ry*.72)],"#e4f4fd",o=92),p=(x,y),r=r)
+def frosty_goggles(): return G(frost(X(268),Y(117),26,21,-10),frost(X(510),Y(119),25,21,14))
+# --- flash-frozen in a block of ice -------------------------------------------
+def frozen():
+    strain=lambda t:sst(84,92,t)-sst(126,134,t); glum=lambda t:sst(136,146,t)-sst(168,178,t)
+    class Frozen(Act):
+        def eye(s,*a): return Live(Act.eye(s,*a))
+    A=Frozen(size=.78,root=lambda t:(13,-27),rootr=lambda t:-4,left=(lambda t:116,),right=(lambda t:-96,),talk=lambda t:1.7,headr=lambda t:6,footr=lambda t:14,browo=lambda t:1,brow=lambda t:14,
+        gaze=track((0,(0,0)),(10,(0,0)),(15,(-7,0)),(36,(-7,0)),(42,(7,0)),(62,(7,0)),(68,(0,-8)),(82,(0,-8)),(90,(0,0)),(180,(0,0))),
+        lid=lambda t:max(strain(t),.42*glum(t),blinks(39,158)(t)))
+    inside=freeze(perform(A),75)
+    front=[(-186,112),(-168,92),(-60,96),(60,90),(150,94),(168,114),(164,250),(170,440),(152,468),(0,472),(-170,470),(-190,448),(-182,270)]
+    front=[(*p,1) for p in front]
+    top=[(-168,92,1),(-118,56,1),(186,52,1),(206,66,1),(168,114,1),(150,94,1)]; side=[(168,114,1),(206,66,1),(212,250,1),(208,398,1),(170,440,1),(164,250,1)]
+    cap=[(-176,94),(-150,66),(-112,42),(-40,36),(60,38),(150,34),(200,44),(218,66),(204,88),(186,82),(172,106),(150,132),(134,108),(96,100),(70,122),(48,102),(-20,100),(-62,112),(-84,148),(-104,108),(-140,102),(-166,114)]
+    lump=[(172,106),(150,132),(134,108),(96,100),(70,122),(48,102),(-20,100),(-62,112),(-84,148),(-104,108),(-140,102),(-166,114),(-176,94),(-120,90),(40,86),(160,86),(204,88),(186,84)]
+    sheen=lambda x,w,o:D([(x+110,118,1),(x+110+w,118,1),(x-60+w,452,1),(x-60,452,1)],"#ffffff",o=o)
+    shake=tremble(strain,0)
+    chips=[flying(G(I.paint([(-7,-5,1),(5,-8,1),(8,4,1),(-3,8,1)],"ice",w=2.6)),t0,34,p0,p1,drop=34,spin=s) for t0,p0,p1,s in [(92,(-182,230),(-226,330),-200),(100,(204,190),(232,300),220),(110,(-186,330),(-228,420),-160),(114,(206,310),(234,410),180)]]
+    block=G(D(front,I.pal["block"][0]),D([(-150,130),(-40,112),(120,130),(140,300),(110,440),(-120,446),(-160,300)],"#b9e3f8"),D(side,I.pal["block"][1],DEEP,4.2),D(top,I.pal["block"][2],DEEP,4.2),
+        inside,D(front,"#6fbdea",o=13),sheen(-116,26,34),sheen(66,26,30),
+        D([(-172,366,1),(-142,380,1),(-150,410,1),(-120,426,1)],None,"#ffffff",4,o=90,closed=False),D([(-142,380,1),(-118,366,1)],None,"#ffffff",3.4,o=90,closed=False),D([(152,390,1),(124,404,1),(128,434,1)],None,"#ffffff",4,o=90,closed=False),
+        D([(p[0]+(8 if p[0]<0 else -8),p[1]+(8 if p[1]<250 else -8),1) for p in front],None,"#e6f7ff",4,o=85),D(front,None,DEEP,5),I.paint(cap,"snow",sh=[lump]),
+        a=(0,470),p=A_(lambda t:(3.2*shake(t),472-3*abs(shake(t))),.4),r=A_(lambda t:1.3*tremble(strain,.2)(t),.1))
+    return G(block,*chips)
+# --- the icicle on the beak ends in a sneeze ----------------------------------
+def sneezing():
+    """The sneeze starts at frame `go` and Skipper stays bent forward until frame `end`."""
+    go,end,back=85,124,142; off=go+4; tense=go-35
+    inhale=lambda t:sst(go-27,go-1,t)-sst(go,go+5,t); blow=lambda t:sst(go,go+5,t)-sst(end,back,t); calm=lambda t:1-sst(tense,tense+12,t)+sst(back,back+20,t)
+    full=52; new=140
+    hang=lambda t:0 if off<=t<new else sst(new,new+22,t)*(.18+.82*sst(-34,full,t-180)) if t>=new else .18+.82*sst(-34,full,t)
+    amp=lambda t:.8*calm(t)
+    def hug(side):
+        def at(t):
+            rub=4*osc(30,0 if side<0 else .5)(t)*calm(t); e=blow(t); a=(-130,322,6,322 if side<0 else 300,262); b=(-146,300,-168,338,40)
+            q_=tuple(x+(y-x)*e for x,y in zip(a,b)); return q_[0],q_[1]-5*inhale(t),q_[2]+rub,q_[3]+rub-8*inhale(t),q_[4]
+        return at
+    A=Act(left=hug(-1),right=hug(1),root=lambda t:(tremble(amp)(t)*1.8,0),headp=lambda t:(tremble(amp,.3)(t)*1.8,2-9*inhale(t)+20*blow(t)),headr=lambda t:tremble(amp,.2)(t)-5*inhale(t)+4*blow(t),
+        pitch=lambda t:-4.5*inhale(t)+5.5*blow(t),squash=lambda t:5*inhale(t)-7*blow(t)+.8*osc(90)(t)*calm(t),talk=lambda t:1.0*inhale(t)+1.25*blow(t)+.22*calm(t)*(.5+.5*osc(12)(t)),
+        lid=lambda t:max(.75*inhale(t),blow(t),.35*(sst(back-2,back+6,t)-sst(160,176,t)),blinks(156)(t)),slant=lambda t:-2.5*(inhale(t)+calm(t))+4*blow(t),brow=lambda t:20,browo=lambda t:1)
+    cross=lambda t:sst(6,20,t)-sst(tense-2,tense+12,t)
+    class Crossed(Act):
+        def eye(s,S,x,y,rx,side):
+            own=s.gaze; s.gaze=lambda t:(-side*7*cross(t),9*cross(t)); n=Act.eye(s,S,x,y,rx,side); s.gaze=own; return n
+    A=Crossed(**A.__dict__)
+    hanging=lambda x,y,w,ln,f:G(icicle(w,ln),p=(x,y),s=A_(lambda t:(100*min(1,f(t)*1.6),100*f(t)),1.5),o=gate(lambda t:f(t)>.01))
+    rim=lambda t:0 if off<=t<back else sst(back,back+38,t) if back<=t<T else 1
+    head=G(cold_head(A),frosty_goggles(),G(hanging(10,209,10,72,hang),p=A_(lambda t:(A.yaw(t)*5,5*A.pitch(t)+9*A.talk(t)),.4)),
+        *[hanging(x,y,w,ln,rim) for x,y,w,ln in [(-68,103,6,19),(-50,108,7,24),(52,107,7,24),(68,103,5.5,18),(-116,246,7,26),(102,244,7,28)]])
+    k=perform(A,head)
+    bits=[flying(icicle(w,ln),off-1,life,p0,p1,drop=d,spin=s,grow=.01,fade=.82) for w,ln,life,p0,p1,d,s in [(10,72,58,(10,262),(26,452),26,160),(7,32,58,(-58,166),(-206,330),60,-260),(7,30,58,(60,166),(208,320),64,250),(7,26,52,(-118,294),(-214,424),40,-200),(7,28,52,(108,290),(206,432),40,210)]]
+    puffs=[flying(cloud(r),off-1+d,52,(x*.4,306),(x,y),drop=0,grow=.35,fade=.45) for r,x,y,d in [(39,-176,300,0),(39,178,296,0),(46.8,-96,352,2),(46.8,102,354,2)]]
+    marks=lambda t:calm(t)
+    return G(k,*puffs,*bits,shiver_marks(184,318,marks),G(shiver_marks(184,318,marks),s=(-100,100)),a=(0,480),p=(0,484),s=(97,97))
+# --- open cockpit in a blizzard -----------------------------------------------
+def blizzard():
+    wipe=lambda t:sst(46,82,t); lift=lambda t:sst(24,44,t)-sst(84,104,t)
+    def arm_(t):
+        x=-72+150*wipe(t); b=(-132+22*wipe(t),238,x-34,186+7*osc(18)(t)*lift(t),236)
+        e=lift(t); q_=tuple(u+(v-u)*e for u,v in zip(REST,b)); return q_
+    buffet=tremble(lambda t:1,0,20)
+    A=Act(size=.8,root=lambda t:(0,-66),squash=lambda t:0,left=arm_,over=(-1,),headp=lambda t:(tremble(lambda t:1.6,.2)(t),4),headr=lambda t:3+1.5*osc(60)(t)+3*lift(t),lid=lambda t:max(.15,blinks(92,112)(t)),brow=lambda t:20,
+        gaze=track((0,(0,0)),(90,(0,0)),(98,(-6,2)),(110,(-6,2)),(118,(6,2)),(180,(0,0))),talk=lambda t:.3+.35*(.5+.5*osc(12)(t)),slant=lambda t:-3)
+    head=cold_head(A); head["it"].pop(0); beak=head["it"].pop(1)
+    def lens(x,rx,at):
+        """Glass over the eye; the wing sweeps the frost off it."""
+        ry=35; cut=lambda t:-1+2*sst(at,at+14,t)
+        def crust(t):
+            c=cut(t) if t<132 else -1; us=[c+(1-c)*i/5 for i in range(6)]; h=lambda u:math.sqrt(max(0,1-u*u))
+            return [(rx*u,-ry*h(u)) for u in us]+[(rx*u,ry*h(u)) for u in us[::-1]]
+        ice=G(D(A_(crust,.5),"#dff1fc"),G(D([(-20,6,1),(-2,-18,1)],None,"#ffffff",5,closed=False),D([(-6,14,1),(14,-12,1)],None,"#ffffff",4,closed=False),D([(-16,20,1),(6,20,1)],None,"#a5cfeb",3,closed=False),o=A_(lambda t:100*(1-sst(at-1,at+3,t)+sst(140,158,t)),3)),
+            o=A_(lambda t:100 if t<at+15 else 100*sst(128,158,t),2))
+        rim=D(el(0,0,rx,ry),None,S.line,15); rim["it"].insert(1,st(P["brass"][0],8))
+        return G(D(el(0,0,rx,ry),"#8fd0f3",o=26),ice,rim,D([(-rx*.9,-ry*.4),(-rx*.5,-ry*.86),(0,-ry)],None,P["brass"][2],3,closed=False),p=(x,165))
+    strap=G(S.paint([(-68,150,1),(-112,142,1),(-116,166,1),(-70,178,1)],"vest"),S.paint([(78,150,1),(99,144,1),(100,168,1),(78,178,1)],"vest"))
+    cap=snow_cap(lambda t:15)
+    head=G(head,strap,lens(-33,38,50),lens(45,35,64),beak,cap)
+    k=perform(A,head)
+    back,bf=fringed(0,0,150,30,52,20,.45,5)
+    flow=G(S.paint(back,"scarf"),*[D(f,None,P["scarf"][1],2.6,closed=False) for f in bf],p=(-50,262),r=A_(lambda t:78+7*osc(36)(t),.5))
+    wing=[(70,352),(150,346),(226,340),(244,350),(240,366),(224,374),(150,384),(70,392)]
+    def half(m):
+        w=G(S.paint(wing,"plane",sh=[[(70,374),(150,368),(240,358),(240,366),(224,374),(150,384),(70,392)]]),*[G(icicle(w_,l),p=(x,y)) for x,y,w_,l in [(112,386,8,34),(136,384,6,22),(164,380,8.5,42),(190,377,6,24),(214,373,7,32)]],
+            I.paint([(92,352),(120,338),(170,330),(220,328),(240,338),(236,350),(214,345),(192,354),(170,347),(142,357),(120,350)],"snow",w=3.6))
+        return G(w,s=(100*m,100))
+    cowl=[(-112,322),(-70,304),(0,298),(70,304),(112,322),(116,378),(90,440),(40,470),(0,474),(-40,470),(-90,440),(-116,378)]
+    engine=G(S.paint(cowl,"plane",sh=[[(112,322),(116,378),(90,440),(40,470),(0,474),(-40,470),(-90,440),(-40,452),(30,448),(76,410),(96,350)]],hi=[[(-98,336),(-84,328),(-92,376),(-102,372)]]),
+        S.paint(el(0,392,58),"lens",w=4.2),*[G(D(rc(0,-38,13,28,5),P["lens"][2],S.line,3),p=(0,392),r=45*i) for i in range(8)],
+        S.paint([(-118,322),(-74,300),(0,293),(74,300),(118,322),(104,332),(60,318),(0,312),(-60,318),(-104,332)],"vest"))
+    blade=[(-6,-6),(-13,-44),(-11,-84),(0,-92),(11,-82),(11,-44),(6,-6)]
+    prop=G(*[G(S.paint(blade,"fur",w=3.6),D([(-10,-70),(10,-70)],None,P["plane"][0],7,closed=False),r=a) for a in (0,180)],p=(0,392),r=K([(0,0),(180,360*5)],ease=False))
+    plane=G(half(1),half(-1),engine,prop,S.paint(el(0,392,15),"brass"),G(icicle(7,30),p=(-72,452)),G(icicle(6,24),p=(70,455)))
+    craft=G(flow,k,plane,a=(0,390),s=(96,96),p=A_(lambda t:(1.4*buffet(t),392+7*osc(90)(t)+1.5*osc(30,.2)(t)),.5),r=A_(lambda t:2.6*osc(180,.1)(t)+.5*osc(30)(t),.1))
+    def streak(ln,w): g=D([(0,0),(ln*.8,-ln*.35)],None,MID,w+3.4,closed=False); g["it"].insert(1,st("#d3eafa",w)); return g
+    snow=lambda rows:[flying(streak(ln,w) if ln else flake(w),(t0+60*n)%T,life,(x,y),(x-310*m,y+150*m),grow=.12,fade=.85) for t0,life,x,y,m,ln,w in rows for n in range(3)]
+    return G(*snow([(0,40,222,64,.75,40,6),(24,44,60,50,.65,0,9),(40,40,212,170,.5,34,6),(12,44,140,44,.7,36,6),(50,44,-30,60,.55,0,8),(34,42,224,250,.5,36,6)]),craft,*snow([(12,36,226,190,.95,0,11),(30,34,150,70,1.1,44,7),(48,36,222,290,.95,40,7),(6,38,-70,130,.45,0,10),(36,34,40,300,.8,0,9),(20,38,228,120,.8,0,9),(54,36,20,40,.7,38,6)]))
+# --- standing still until he is a snowman -------------------------------------
+def snowman():
+    pile=lambda t:8+40*sst(-10,118,t)-40*sst(124,134,t); shake=lambda t:sst(118,124,t)-sst(140,152,t); up=lambda t:sst(56,66,t)-sst(98,108,t)
+    amp=lambda t:.3*(1-shake(t))
+    A=Act(feet_front=True,footr=tremble(lambda t:4*amp(t)+3*shake(t)),headp=lambda t:(tremble(amp,.2)(t)*3+5*tremble(shake,.1)(t),2),headr=lambda t:tremble(amp)(t)*1.5+5*tremble(shake)(t)-3*up(t),root=lambda t:(tremble(amp,.4)(t)*2,0),
+        lid=lambda t:max(.46*(1-up(t))*(1-shake(t)),shake(t),blinks(30,48,164)(t)),gaze=lambda t:(0,-8*up(t)),slant=lambda t:0,pitch=lambda t:-2*up(t),squash=lambda t:.8*osc(90)(t)+2*shake(t))
+    def ball(S,l,r,feet):
+        tail,folds=fringed(X(462),Y(598),80,32,44,6,.1,5); scarf=q([(262,478),(390,505),(538,474),(526,560),(474,606),(396,614),(328,594),(286,545)])
+        wing=lambda: G(S.paint([(-20,10),(-16,-20),(8,-52),(22,-50),(26,-22),(16,12)],"feather",hi=[[(-4,-14),(8,-36),(12,-34),(2,-12)]]),D([(16,-46),(14,-26)],None,P["feather"][2],2.2,closed=False))
+        flap=lambda: G(wing(),p=(106,300),r=A_(lambda t:62+tremble(amp,.3)(t)*8+16*tremble(shake,.2)(t),.6))
+        mid=[(0,232),(64,240),(104,268),(112,304),(92,340),(0,356),(-92,340),(-112,304),(-104,268),(-64,240)]; low=[(0,304),(84,310),(136,338),(150,382),(128,436),(76,464),(0,470),(-76,464),(-128,436),(-150,382),(-136,338),(-84,310)]
+        coal=lambda x,y,r:S.paint(el(x,y,r,r*.95),"feather",hi=[el(x-r*.3,y-r*.35,r*.3)],w=3)
+        return G(flap(),G(flap(),s=(-100,100)),I.paint(low,"snow",sh=[[(136,338),(150,382),(128,436),(76,464),(0,470),(-76,464),(-128,436),(-60,446),(30,442),(96,410),(122,364)]],hi=[],w=4.6),I.paint(mid,"snow",sh=[[(104,268),(112,304),(92,340),(0,356),(-92,340),(-40,336),(40,328),(88,300)]],w=4.6),
+            D([(-96,300),(-92,284),(-80,268)],None,"#ffffff",6,closed=False),
+            D([(-130,380),(-126,360),(-112,344)],None,"#ffffff",7,closed=False),D([(-70,400),(-56,406),(-42,402)],None,I.pal["snow"][1],4,closed=False),D([(64,350),(78,356),(92,350)],None,I.pal["snow"][1],4,closed=False),D([(-84,352),(-74,356)],None,I.pal["snow"][1],4,closed=False),
+            coal(-10,312,10),coal(-8,342,10),coal(-6,392,10),
+            S.paint(scarf,"scarf",sh=[q([(286,545),(328,594),(396,614),(474,606),(526,560),(470,584),(396,592),(332,574)])]),S.crease([(276,520),(340,556),(400,564),(470,546),(530,506)],2.6,"scarf"),S.paint(tail,"scarf"),*[D(f,None,P["scarf"][1],2.4,closed=False) for f in folds])
+    with drawn_with(body=ball): k=perform(A,G(cold_head(A),frosty_goggles(),snow_cap(pile)))
+    clumps=[flying(I.paint([(-r,2),(-r*.6,-r*.7),(r*.2,-r*.9),(r,-r*.2),(r*.7,r*.6),(-r*.3,r*.7)],"snow",w=3.2),t0,36,(x,70),(x1,y1),drop=44,spin=s,grow=.1,fade=.8) for r,t0,x,x1,y1,s in [(19,123,-60,-196,300,-160),(17,125,60,192,280,170),(13,129,-40,-150,200,-90),(13,131,50,170,180,100),(10,127,0,-210,170,-90),(10,130,20,214,130,90)]]
+    fall=[flying(flake(r),t0,150,(x,24),(x+d,y),grow=.08,fade=.9) for r,t0,x,d,y in [(10,0,-190,24,430),(8,40,-150,-40,400),(11,80,196,-24,440),(9,120,150,50,390),(10,150,-216,20,420),(8,20,214,-16,400)]]
+    return G(*fall,k,*clumps,a=(0,480),p=(0,486),s=(94,94))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
-   ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around)]
+   ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
+   ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman)]
