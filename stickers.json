@@ -12,5 +12,6 @@
   "frozen": {"name": "Frozen", "emoji": ["🥶", "🧊"], "still": 0.14},
   "sneezing": {"name": "Sneezing", "emoji": ["🤧"], "still": 0.22},
   "blizzard": {"name": "Blizzard", "emoji": ["🌨️"], "still": 0.6},
-  "snowman": {"name": "Snowman", "emoji": ["⛄", "☃️"], "still": 0.4}
+  "snowman": {"name": "Snowman", "emoji": ["⛄", "☃️"], "still": 0.4},
+  "cool": {"name": "Cool", "emoji": ["😎"]}
 }

@@ -475,6 +475,73 @@ def snowman():
     clumps=[flying(I.paint([(-r,2),(-r*.6,-r*.7),(r*.2,-r*.9),(r,-r*.2),(r*.7,r*.6),(-r*.3,r*.7)],"snow",w=3.2),t0,36,(x,70),(x1,y1),drop=44,spin=s,grow=.1,fade=.8) for r,t0,x,x1,y1,s in [(19,123,-60,-196,300,-160),(17,125,60,192,280,170),(13,129,-40,-150,200,-90),(13,131,50,170,180,100),(10,127,0,-210,170,-90),(10,130,20,214,130,90)]]
     fall=[flying(flake(r),t0,150,(x,24),(x+d,y),grow=.08,fade=.9) for r,t0,x,d,y in [(10,0,-190,24,430),(8,40,-150,-40,400),(11,80,196,-24,440),(9,120,150,50,390),(10,150,-216,20,420),(8,20,214,-16,400)]]
     return G(*fall,k,*clumps,a=(0,480),p=(0,486),s=(94,94))
+# --- goggles on -------------------------------------------------------------------
+def lerp(a,b,e): return tuple(x+(y-x)*e for x,y in zip(a,b))
+def reach(a,b,e,via=(-118,258,-240,252,100)):
+    """Moves an arm between two poses on an arc that keeps the forearm extended."""
+    return tuple((1-e)**2*x+2*e*(1-e)*v+e*e*y for x,v,y in zip(a,via,b))
+def between(a,b,c,d): return lambda t:sst(a,b,t)-sst(c,d,t)
+def bump(a,b): return lambda t:math.sin(math.pi*max(0,min(1,(t-a)/(b-a))))
+def curve(pts,n=6):
+    """Points along the smooth outline that bez() draws through pts."""
+    b=bez(pts); v,i,o=b["v"],b["i"],b["o"]; out=[]
+    for j in range(len(v)):
+        m=(j+1)%len(v); p0,p3=v[j],v[m]; p1=[p0[0]+o[j][0],p0[1]+o[j][1]]; p2=[p3[0]+i[m][0],p3[1]+i[m][1]]
+        for s in range(n):
+            u=s/n; w=((1-u)**3,3*u*(1-u)**2,3*u*u*(1-u),u**3)
+            out.append(tuple(sum(c*p[k] for c,p in zip(w,(p0,p1,p2,p3))) for k in (0,1)))
+    return out
+def band(shape,d0,d1,ang=-62):
+    """Corners of a diagonal light band that stays inside a convex shape; d runs from -1 to 1 across it."""
+    a=math.radians(ang); ux,uy=math.cos(a),math.sin(a); nx,ny=-uy,ux
+    ds=[x*nx+y*ny for x,y in shape]; lo,hi=min(ds),max(ds)
+    def chord(d):
+        d=lo+(hi-lo)*(max(-.999,min(.999,d))+1)/2; hits=[]
+        for (x0,y0),(x1,y1) in zip(shape,shape[1:]+shape[:1]):
+            a0,a1=x0*nx+y0*ny-d,x1*nx+y1*ny-d
+            if a0*a1<=0 and a0!=a1: u=a0/(a0-a1); hits.append((x0+(x1-x0)*u,y0+(y1-y0)*u))
+        hits.sort(key=lambda p:p[0]*ux+p[1]*uy); return hits[0],hits[-1]
+    (a0,b0),(a1,b1)=chord(d0),chord(d1); return [(*p,1) for p in (a0,b0,b1,a1)]
+def shine(shape,t0):
+    """Bright band that crosses a lens once."""
+    inner=[(x*.94,y*.94) for x,y in shape]
+    def at(t): c=-1.5+3*max(0,min(1,(t-t0)/26)); return band(inner,c-.28,c+.28)
+    return G(D(A_(at,.4),"#ffffff"),o=K([(0,0),(t0,90),(t0+26,0),(180,0)],hold=True))
+def star(x,y,r,t0,ln=34):
+    """Four-pointed glint that pops, turns and vanishes."""
+    c=r*.17; pts=[(0,-r,1),(c,-c,1),(r,0,1),(c,c,1),(0,r,1),(-c,c,1),(-r,0,1),(-c,-c,1)]
+    e=bump(t0,t0+ln)
+    return G(D(pts,"#ffffff",S.line,2.4),p=(x,y),s=A_(lambda t:(100*e(t),100*e(t)),2),r=A_(lambda t:-25+70*sst(t0,t0+ln,t),1))
+def cool():
+    """Skipper's own goggles: a wing pulls them down, they snap into place and catch the light."""
+    down=lambda t:sst(40,50,t)-sst(138,152,t); land=lambda t:bump(48,60)(t); on=between(48,58,132,142)
+    bounce=lambda t:4*math.sin(TAU*(t-50)/12)*math.exp(-(t-50)/8) if t>=50 else 0
+    lift=lambda t:-5*bump(30,42)(t)
+    HIP=(-164,312,-122,352,-58); UP=(-158,206,-124,132,205); EYES=(-164,250,-116,200,208); grab=between(12,32,62,82); again=between(112,134,154,174)
+    def pull(t):
+        e=max(grab(t),again(t)); d=down(t); hold=lerp(UP,EYES,d); rest=lerp(REST,HIP,between(56,80,112,130)(t)); a=reach(rest,hold,e)
+        return a[0],a[1],a[2],a[3]+lift(t)*e,a[4]
+    shift=lambda t:lift(t)+bounce(t)
+    def lens(up,low,rx,ry,sweep):
+        """Lens that moves from its forehead spot to the eye; both are (x, y, tilt, scale). A leather cushion seals it to the face."""
+        rim=curve([(rx*.77*Z*math.cos(TAU*i/10),-3+ry*.68*Z*math.sin(TAU*i/10)) for i in range(10)])
+        cushion=G(S.paint(el(0,1,rx*Z+4.5,ry*Z+4.5),"vest"),s=A_(lambda t:(86+14*down(t),)*2,1))
+        return G(cushion,B.gog(S,390,-24/Z,rx,ry,0),shine(rim,sweep),p=A_(lambda t:(X(lerp(up,low,down(t))[0]),Y(lerp(up,low,down(t))[1])+shift(t)),.2),
+            r=A_(lambda t:lerp(up,low,down(t))[2],.3),s=A_(lambda t:(lerp(up,low,down(t))[3]+6*bump(36,50)(t)+4*land(t),lerp(up,low,down(t))[3]+6*bump(36,50)(t)-7*land(t)),.5))
+    def moving(up,low,role,w,inner=(0,1,2,3)):
+        """Part between two outlines; only its inner corners follow the lenses, so the strap stretches."""
+        return S.paint(A_(lambda t:[(X(x),Y(y)+(shift(t) if i in inner else 0),1) for i,(x,y) in enumerate(lerp(a,b,down(t)) for a,b in zip(up,low))],.3),role,w=w)
+    g=G(moving([(172,150),(116,188),(118,246),(182,206)],[(228,284),(119,236),(114,290),(222,338)],"vest",S.w,(0,3)),moving([(592,150),(611,180),(614,232),(588,202)],[(570,284),(610,242),(615,294),(574,336)],"vest",S.w,(0,3)),
+        moving([(164,146),(188,140),(198,192),(172,200)],[(188,262),(212,272),(206,338),(182,324)],"brass",S.w*.8),moving([(580,146),(602,146),(606,196),(586,192)],[(586,270),(602,258),(606,322),(590,334)],"brass",S.w*.8),
+        moving([(330,97),(448,97),(448,127),(330,127)],[(360,284),(438,284),(438,312),(360,312)],"brass",S.w),
+        lens((268,120,-10,100),(297,314,-3,109),82,74,64),lens((510,122,14,100),(501,314,4,108),80,73,70))
+    top=G(g,star(X(556),Y(326)-27,40,74,40),star(X(232),Y(326)+24,17,88,28))
+    A=Act(left=pull,right=lambda t:lerp(REST,HIP,between(54,78,142,166)(t)),over=(-1,),gaze=lambda t:(-1*grab(t),-5*grab(t)*(1-down(t))-4*again(t)),slant=lambda t:4*max(sst(8,24,t)-sst(150,172,t),0),
+        lid=lambda t:max(.3*(sst(8,24,t)-sst(150,172,t)),blinks(168)(t)),headr=lambda t:-5*grab(t)*(1-down(t))+7*on(t)+1.5*on(t)*osc(60)(t),headp=lambda t:(0,7*land(t)-3*on(t)),
+        pitch=lambda t:1.5*land(t),rootr=lambda t:-2.5*on(t),squash=lambda t:1.4*osc(90)(t)-5*land(t)+1.5*on(t))
+    h=B.head(S,A); _,trim,beak=h["it"][:3]; corner=(X(410),Y(402))
+    beak=G(beak,a=corner,p=corner,r=A_(lambda t:-9*on(t),.2))
+    return perform(A,dict(h,it=[beak,top,trim]+h["it"][3:]))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
-   ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman)]
+   ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool)]
