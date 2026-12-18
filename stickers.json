@@ -1,12 +1,12 @@
 {
-  "idle": {"name": "Idle"},
-  "waving": {"name": "Waving"},
-  "jumping": {"name": "Jumping", "still": 0.22},
-  "failed": {"name": "Failed"},
-  "waiting": {"name": "Waiting"},
-  "running": {"name": "Working", "still": 0.11},
-  "review": {"name": "Reviewing", "still": 0.69},
-  "running-right": {"name": "Running right"},
-  "running-left": {"name": "Running left"},
-  "look-around": {"name": "Looking around", "still": 0.3}
+  "idle": {"name": "Idle", "emoji": ["🐧", "🧍"]},
+  "waving": {"name": "Waving", "emoji": ["👋", "🙋"]},
+  "jumping": {"name": "Jumping", "emoji": ["🎉", "🥳", "🙌"], "still": 0.22},
+  "failed": {"name": "Failed", "emoji": ["😞", "😔", "😢"]},
+  "waiting": {"name": "Waiting", "emoji": ["🤷", "🤷‍♀️", "🤷‍♂️", "⏳"]},
+  "running": {"name": "Working", "emoji": ["🤔", "💭", "🧑‍💻"], "still": 0.11},
+  "review": {"name": "Reviewing", "emoji": ["🧐", "🔎", "✅"], "still": 0.69},
+  "running-right": {"name": "Running right", "emoji": ["🏃‍➡️"]},
+  "running-left": {"name": "Running left", "emoji": ["🏃", "💨"]},
+  "look-around": {"name": "Looking around", "emoji": ["👀"], "still": 0.3}
 }

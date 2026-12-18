@@ -4,15 +4,15 @@ Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of
 
 | | Sticker | Emoji |
 |---|---|---|
-| 01 | Idle | 🐧 |
-| 02 | Waving | 👋 |
-| 03 | Jumping | 🎉 |
-| 04 | Failed | 😞 |
-| 05 | Waiting | 🤷 |
-| 06 | Working | 🤔 |
-| 07 | Reviewing | 🧐 |
-| 08 | Running right | 🏃 |
-| 09 | Running left | 🏃 |
+| 01 | Idle | 🐧 🧍 |
+| 02 | Waving | 👋 🙋 |
+| 03 | Jumping | 🎉 🥳 🙌 |
+| 04 | Failed | 😞 😔 😢 |
+| 05 | Waiting | 🤷 🤷‍♀️ 🤷‍♂️ ⏳ |
+| 06 | Working | 🤔 💭 🧑‍💻 |
+| 07 | Reviewing | 🧐 🔎 ✅ |
+| 08 | Running right | 🏃‍➡️ |
+| 09 | Running left | 🏃 💨 |
 | 10 | Looking around | 👀 |
 
 ## Sources
@@ -53,7 +53,7 @@ uv run build_site.py dist dist/site
 ## Add a sticker
 
 1. Add a function that returns the animation to `source/moods.py`, and add its short name, title and function to the end of the `V` list.
-2. Add the short name and the display name to `stickers.json`, such as `"wink": {"name": "Wink"}`. The landing page uses the middle frame as the thumbnail. Set `still` to a value from 0 up to 1 to choose another point in the loop.
+2. Add the short name, the display name and the emoji to `stickers.json`, such as `"wink": {"name": "Wink", "emoji": ["😉", "😜"]}`. List the best match first and do not use an emoji for more than one sticker. The landing page uses the middle frame as the thumbnail. Set `still` to a value from 0 up to 1 to choose another point in the loop.
 3. Add the sticker to the table at the top of this README.
 
 ## License
