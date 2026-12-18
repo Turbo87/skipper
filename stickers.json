@@ -23,5 +23,6 @@
   "skywriting": {"name": "Skywriting", "emoji": ["❤️"]},
   "laughing": {"name": "Laughing", "emoji": ["😄", "😁", "😂", "🤣"], "still": 0.24},
   "jackhammer": {"name": "Jackhammer", "emoji": ["👷", "👷‍♀️", "👷‍♂️", "🔨", "🛠️"], "still": 0.35},
-  "road-works": {"name": "Road works", "emoji": ["🚧", "🛑", "✋"], "still": 0.35}
+  "road-works": {"name": "Road works", "emoji": ["🚧", "🛑", "✋"], "still": 0.35},
+  "nervous-laugh": {"name": "Nervous laugh", "emoji": ["😅"], "still": 0.25}
 }

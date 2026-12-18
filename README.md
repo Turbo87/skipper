@@ -1,6 +1,6 @@
 # Skipper
 
-Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of 25 wordless animated Telegram stickers. This repository contains the animation sources and the scripts that build the Telegram stickers, GIFs, videos, the pack icon and a landing page. [Browse and download the stickers](https://turbo87.github.io/skipper/) or [add them to Telegram](https://t.me/addstickers/penguin_skipper).
+Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of 26 wordless animated Telegram stickers. This repository contains the animation sources and the scripts that build the Telegram stickers, GIFs, videos, the pack icon and a landing page. [Browse and download the stickers](https://turbo87.github.io/skipper/) or [add them to Telegram](https://t.me/addstickers/penguin_skipper).
 
 | | Sticker | Emoji |
 |---|---|---|
@@ -29,6 +29,7 @@ Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of
 | 23 | Laughing | 😄 😁 😂 🤣 |
 | 24 | Jackhammer | 👷 👷‍♀️ 👷‍♂️ 🔨 🛠️ |
 | 25 | Road works | 🚧 🛑 ✋ |
+| 26 | Nervous laugh | 😅 |
 
 ## Sources
 
