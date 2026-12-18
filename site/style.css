@@ -63,6 +63,22 @@ h1 {
   line-height: 1.2;
 }
 
+header a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+header a:hover {
+  background: var(--hover);
+}
+
 #stickers {
   grid-area: stickers;
   overflow-y: auto;
@@ -239,6 +255,11 @@ h2 {
 
   h1 {
     font-size: 19px;
+  }
+
+  header a {
+    gap: 6px;
+    padding: 0 8px;
   }
 
   aside {
