@@ -79,7 +79,8 @@ def arms(A):
         elif isinstance(pose,tuple): out.append(B.arm(S,side>0,F(pose[0],3)))
         else: out.append(None)
     return out
-def perform(A,head_node=None,front=()):
+def perform(A,head_node=None,held=(),front=()):
+    """Pose the whole figure; held props sit between the head and the arms listed in A.over, front props on top of both."""
     ab=(0,465); n=(0,Y(505)); al,ar=arms(A)
     limbs={s:limb(p,s) for p,s in ((A.left,-1),(A.right,1)) if callable(p)}
     under=[v for s,v in limbs.items() if s not in A.over]; above=[v for s,v in limbs.items() if s in A.over]
@@ -90,7 +91,7 @@ def perform(A,head_node=None,front=()):
     hd=head_node or B.head(S,A)
     sitting=lambda g:G(g,p=F(lambda t:(0,A.sit(t)),4))
     H=lambda c:G(c,a=n,p=F(hp,3),r=F(A.headr,3))
-    upper=sitting(G(B.body(S,al,ar,feet=False),*under,*A.drawn,H(hd),*above,*front))
+    upper=sitting(G(B.body(S,al,ar,feet=False),*under,*A.drawn,H(hd),*held,*above,*front))
     root=G(*((upper,feet) if A.feet_front else (feet,upper)),a=ab,s=F(lambda t:(A.size*(100-A.squash(t)*.8),A.size*(100+A.squash(t))),3),
         p=F(lambda t:(A.root(t)[0],480+A.root(t)[1]),3),r=F(A.rootr,4))
     return root
@@ -939,9 +940,61 @@ def laughing():
         left=(lambda t:2*mood(t)+6*ha(t),),right=(lambda t:-2*mood(t)-6*ha(t),))
     head=B.head(S,A); head["it"][2]=laughing_beak(A)
     return perform(A,head)
+# --- construction site -----------------------------------------------------------
+P.update(hat=("#ffc81f","#e0930a","#fff0a0"),steel=("#93a0ab","#616e7a","#d0dae1"),red=("#d2402f","#99261c","#f0786a"),
+    asphalt=("#6b7076","#474c52","#92989e"),orange=("#f4792b","#c24f10","#ffb070"),dark=("#39424b","#22292f","#66727d"))
+def bar(x0,y0,x1,y1): return [(x0,y0,1),(x1,y0,1),(x1,y1,1),(x0,y1,1)]
+def hard_hat(goggles=True):
+    dome=q([(98,196),(96,120),(128,38),(200,-24),(290,-54),(374,-60),(460,-54),(550,-24),(622,38),(652,120),(652,196)])
+    ridge=q([(336,40),(332,-40),(346,-76),(374,-82),(404,-76),(418,-40),(412,40)])
+    brim=q([(60,206),(84,180),(200,162),(374,156),(550,162),(664,180),(690,206),(660,222),(560,212),(374,204),(190,212),(90,222)])
+    strap=q([(95,104),(240,84),(374,78),(510,84),(653,104),(653,146),(510,126),(374,120),(240,126),(95,146)])
+    return G(S.paint(dome,"hat",sh=[q([(644,190,1),(643,122),(612,44),(556,-8,1),(590,60),(604,130),(598,190,1)])],hi=[q([(140,66),(180,8),(250,-32),(212,16),(170,74)])]),
+        S.paint(ridge,"hat",hi=[q([(350,30),(348,-40),(360,-66),(368,-40),(366,30)])]),
+        *((S.paint(strap,"vest"),S.paint(rc(X(389),Y(90),82*k,28*k,3),"brass"),B.gog(S,268,96,82,74,-10),B.gog(S,510,98,80,73,14)) if goggles else ()),
+        S.paint(brim,"hat",sh=[q([(90,222),(190,212),(374,204),(560,212),(660,222),(676,212),(560,198),(374,191),(190,198),(74,212)])],hi=[q([(110,184),(230,169),(340,165),(230,177)])]))
+def worn_goggles():
+    def ring(x,r): return G(D(el(X(x),Y(326),r*k,80*k),"#bfe6f2",o=12),D(el(X(x),Y(326),r*k,80*k),None,S.line,14),D(el(X(x),Y(326),r*k,80*k),None,P["brass"][0],7.5),
+        D(q([(x-r*.62,290),(x-r*.3,262),(x+r*.1,254)]),None,"#ffffff",4,o=85,closed=False))
+    return G(S.paint(q([(96,290),(228,300),(228,352),(100,344)]),"vest"),S.paint(q([(580,300),(624,290),(626,344),(580,352)]),"vest"),ring(312,90),ring(498,88))
+def hatted_head(A,lift=zero,tilt=zero,goggles_down=False):
+    """Flying helmet and face of the pack with the goggles replaced by the hard hat."""
+    node=B.head(S,A); pin=(X(374),Y(190))
+    hat=G(hard_hat(not goggles_down),a=pin,p=F(lambda t:(pin[0]+1.6*A.yaw(t),pin[1]+1.6*A.pitch(t)-lift(t)),3),r=F(tilt,3))
+    _,trim,beak,*rest=node["it"]
+    down=[G(worn_goggles(),p=A.turn(3))] if goggles_down else []
+    return dict(node,it=[hat,beak,*down,trim,*rest])
+def puff(x,y,t0,dx,dy,r,color="#efe6d6",edge="#b3a48d",dur=34):
+    e=lambda t:max(0,min(1,(t-t0)/dur))
+    cloud=[(x*r,y*r) for x,y in ((-1.25,.35),(-1.1,-.3),(-.6,-.45),(-.35,-.95),(.3,-1),(.6,-.5),(1.15,-.35),(1.3,.3),(.7,.7),(0,.6),(-.7,.75))]
+    return G(D(cloud,color,edge,4),p=A_(lambda t:(x+dx*(1-(1-e(t))**2),y+dy*(1-(1-e(t))**2)),1),s=A_(lambda t:(25+95*sst(0,.7,e(t)),)*2,3),
+        o=A_(lambda t:0 if t<t0 else 95*sst(0,.08,e(t))*(1-sst(.68,1,e(t))),4))
+def jackhammer():
+    on=lambda t:sst(16,40,t)-sst(124,132,t); rest=lambda t:sst(124,132,t)-sst(140,172,t)
+    buzz=lambda t,ph=0:math.cos(math.pi*(t/3+ph)); v=lambda t:on(t)+.35*rest(t); sigh=lambda t:sst(138,150,t)-sst(160,176,t)
+    ty=lambda t:5.5*buzz(t,1)*on(t)
+    def hold(t): return -142,300,-74,304+ty(t),-46
+    tool=G(S.paint(bar(-8,62,8,152),"steel",hi=[bar(-4,90,0,140)]),S.paint(bar(-27,10,27,84),"hat",sh=[bar(14,12,25,82)],hi=[bar(-21,16,-14,78)]),*[D([(-25,y),(25,y)],None,S.line,4,closed=False) for y in (30,44)],
+        S.paint(bar(-17,78,17,100),"dark"),S.paint(rc(0,2,150,17,8),"dark"),S.paint(rc(-57,2,34,20,7),"red"),S.paint(rc(57,2,34,20,7),"red"),p=F(lambda t:(-2,318+ty(t)),3))
+    A=Act(size=.83,left=hold,right=hold,over=(-1,1),root=lambda t:(5.5*buzz(t)*v(t),-3-3.5*on(t)*buzz(t,1)),headp=lambda t:(-6*buzz(t)*v(t),4*buzz(t)*on(t)+3*sigh(t)),headr=lambda t:3.4*buzz(t)*v(t),
+        lid=lambda t:max(.3*on(t),sigh(t),blinks(8)(t)),slant=lambda t:6*on(t),gaze=lambda t:(2.5*buzz(t)*v(t),4*on(t)),talk=lambda t:on(t)*(.65+.35*buzz(t))+.55*sigh(t),footy=lambda t:-2*on(t)*(1+buzz(t)),squash=lambda t:-2*on(t)+1.2*osc(90)(t)-2*sigh(t))
+    ground=G(S.paint([(-206,474,1),(-150,462),(-60,458),(0,464),(60,458),(150,462),(206,474,1),(196,491,1),(90,497),(-90,497),(-196,491,1)],"asphalt",hi=[[(-170,470),(-90,464),(-90,468),(-160,475)]],sh=[[(-193,489,1),(-90,495,1),(90,495,1),(193,489,1),(196,484,1),(-196,484,1)]]),
+        *[D(p,None,S.line,4,closed=False) for p in ([(0,468,1),(-24,476,1),(-46,472,1),(-84,484,1)],[(0,468,1),(28,478,1),(60,471,1),(98,481,1)],[(0,468,1),(5,482,1),(-8,492,1)])])
+    rubble=[S.paint([(x-w,y+w*.5,1),(x-w*.7,y-w*.5,1),(x+w*.2,y-w*.9,1),(x+w,y-w*.1,1),(x+w*.7,y+w*.6,1)],"asphalt") for x,y,w in ((-33,465,14),(32,466,16),(58,470,9),(-58,470,9))]
+    def chip(x,vx,vy,ph,w):
+        u=lambda t:(t/30+ph)%1
+        def at(t): return x+vx*u(t),466-vy*4*u(t)*(1-u(t))
+        return G(S.paint([(-w,w*.4,1),(-w*.4,-w,1),(w,-w*.4,1),(w*.5,w,1)],"asphalt",w=3.4),p=F(at,3),r=F(lambda t:360*u(t)*(1 if vx>0 else -1),3),o=F(lambda t:100*min(1,1.5*on(t))*sst(0,.06,u(t))*(1-sst(.86,.96,u(t))),3))
+    chips=[chip(*c) for c in ((-60,-135,130,.05,12),(60,135,105,.35,13),(-70,-105,70,.6,10),(70,110,165,.8,10))]
+    dust=[puff(sx*26,456,t0,sx*(118+14*(n%2)),-24-14*(n%3),25-3*(n%2),"#fff4df","#a8977c",36) for n,t0 in enumerate((26,44,62,80,98,114)) for sx in (-1,1)]
+    def rattle(side,x,y,h,ph): return D([(side*x,y-h),(side*(x+h*.35),y),(side*x,y+h)],None,P["orange"][0],7,closed=False),ph
+    lines=[G(n,p=F(lambda t,ph=ph:(0,5*buzz(t,ph)),3),o=F(lambda t,ph=ph:on(t)*(62+38*buzz(t,ph)),3)) for side in (-1,1) for n,ph in (rattle(side,150,250,24,0),rattle(side,174,250,38,1))]
+    hat=lambda t:on(t)*(10+8*buzz(t,1))
+    return G(G(*chips[2:]),perform(A,hatted_head(A,hat,lambda t:3.5*buzz(t,.5)*on(t)+2*osc(36)(t)*on(t),goggles_down=True),[tool]),ground,*rubble,*dust,*chips[:2],*lines)
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
    ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying),
-   ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting),("laughing","Laughing",laughing)]
+   ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting),("laughing","Laughing",laughing),
+   ("jackhammer","Jackhammer",jackhammer)]
