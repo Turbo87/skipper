@@ -8,5 +8,9 @@
   "review": {"name": "Reviewing", "emoji": ["🧐", "🔎", "✅"], "still": 0.69},
   "running-right": {"name": "Running right", "emoji": ["🏃‍➡️"]},
   "running-left": {"name": "Running left", "emoji": ["🏃", "💨"]},
-  "look-around": {"name": "Looking around", "emoji": ["👀"], "still": 0.3}
+  "look-around": {"name": "Looking around", "emoji": ["👀"], "still": 0.3},
+  "frozen": {"name": "Frozen", "emoji": ["🥶", "🧊"], "still": 0.14},
+  "sneezing": {"name": "Sneezing", "emoji": ["🤧"], "still": 0.22},
+  "blizzard": {"name": "Blizzard", "emoji": ["🌨️"], "still": 0.6},
+  "snowman": {"name": "Snowman", "emoji": ["⛄", "☃️"], "still": 0.4}
 }
