@@ -1,0 +1,57 @@
+# Skipper
+
+Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of 10 wordless animated Telegram stickers. This repository contains the animation sources and the scripts that build the Telegram stickers, GIFs, videos and the pack icon.
+
+| | Sticker | Emoji |
+|---|---|---|
+| 01 | Idle | 🐧 |
+| 02 | Waving | 👋 |
+| 03 | Jumping | 🎉 |
+| 04 | Failed | 😞 |
+| 05 | Waiting | 🤷 |
+| 06 | Working | 🤔 |
+| 07 | Reviewing | 🧐 |
+| 08 | Running right | 🏃 |
+| 09 | Running left | 🏃 |
+| 10 | Looking around | 👀 |
+
+## Sources
+
+The stickers are drawn and animated in Python. The drawing is traced from the sprites of the Skipper pet for Codex.
+
+- `source/rig.py` contains the toolkit that turns shapes, strokes and keyframes into Lottie JSON.
+- `source/faithful.py` contains the front-facing drawing of Skipper and the waving animation.
+- `source/moods.py` contains the other poses and animations. The `V` list at the end defines the stickers and their order.
+
+Every sticker is a 3-second loop of 180 frames at 60 fps. Use only the shape and animation features that [Telegram supports](https://core.telegram.org/stickers#animated-stickers-and-emoji).
+
+## Build
+
+The scripts run with [uv](https://docs.astral.sh/uv/) and write everything to `dist/`.
+
+```sh
+uv run build_tgs.py
+uv run contact_sheet.py dist/tgs dist/contact-sheet.png
+uv run export.py dist/tgs dist/gifs
+uv run export_videos.py dist/tgs dist/videos
+uv run export_icon.py dist/tgs dist/pack-icon.png
+```
+
+`build_tgs.py` generates the Lottie JSON of each sticker and compresses it with gzip into a `.tgs` file. Run `gzip -dc dist/tgs/02-waving.tgs | python3 -m json.tool` to inspect one.
+
+`contact_sheet.py` renders sample frames of every sticker into one image and prints the file sizes and canvas bounds. Use `--only waving` to check a single sticker.
+
+`export.py` renders transparent 384 px GIFs for chat messages and documents.
+
+`export_videos.py` needs FFmpeg and ffprobe with the libvpx-vp9 and libx264 encoders. It writes transparent VP9 video to `webm/` and H.264 video on a warm off-white background to `mp4/`. Use `--only waving` to render a single sticker.
+
+`export_icon.py` renders a static waving Skipper as a 100 × 100 PNG for the pack icon.
+
+## Add a sticker
+
+1. Add a function that returns the animation to `source/moods.py`, and add its short name, title and function to the end of the `V` list.
+2. Add the sticker to the table at the top of this README.
+
+## License
+
+This project is dedicated to the public domain under [CC0 1.0](LICENSE).
