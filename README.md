@@ -81,6 +81,8 @@ uv run sync_telegram.py
 uv run sync_telegram.py --apply
 ```
 
+Telegram sometimes rejects valid stickers and limits how many can be uploaded in a row. The script uploads rejected stickers again and waits for the limit, so adding many stickers can take more than 15 minutes.
+
 The script reads these environment variables:
 
 - `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` are the values from [my.telegram.org](https://my.telegram.org/apps).
