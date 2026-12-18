@@ -35,6 +35,9 @@ from build_tgs import STICKERS, build
 ROOT = Path(__file__).resolve().parent
 PACK = "penguin_skipper"
 TITLE = "Skipper"
+STICKER_TYPE = "application/x-tgsticker"
+UPLOAD_ATTEMPTS = 20
+MAX_FLOOD_WAIT = 15 * 60
 
 
 class Sticker(NamedTuple):
@@ -163,7 +166,10 @@ def environment(*names):
 
 
 def connect(api_id, api_hash, session=""):
-    return TelegramClient(StringSession(session), int(api_id), api_hash, receive_updates=False)
+    # Telegram asks for a wait of several minutes after about ten uploads.
+    return TelegramClient(
+        StringSession(session), int(api_id), api_hash, receive_updates=False, flood_sleep_threshold=MAX_FLOOD_WAIT
+    )
 
 
 async def fetch_pack(client):
@@ -185,13 +191,19 @@ async def fetch_pack(client):
 
 
 async def upload(client, slug, sticker):
+    """Upload a sticker until Telegram accepts it, because its check randomly rejects valid files."""
     emoji = "".join(sticker.emoji)
-    file = await client.upload_file(sticker.tgs, file_name=f"{slug}.tgs")
     attributes = [DocumentAttributeSticker(emoji, InputStickerSetEmpty())]
-    media = InputMediaUploadedDocument(file, "application/x-tgsticker", attributes)
-    uploaded = await client(UploadMediaRequest(InputPeerSelf(), media))
-    # Telethon does not convert documents that are nested in other objects.
-    return InputStickerSetItem(utils.get_input_document(uploaded.document), emoji)
+    for attempt in range(1, UPLOAD_ATTEMPTS + 1):
+        file = await client.upload_file(sticker.tgs, file_name=f"{slug}.tgs")
+        media = InputMediaUploadedDocument(file, STICKER_TYPE, attributes)
+        uploaded = await client(UploadMediaRequest(InputPeerSelf(), media))
+        # Telegram changes the type of rejected files to application/x-bad-tgsticker.
+        if uploaded.document.mime_type == STICKER_TYPE:
+            # Telethon does not convert documents that are nested in other objects.
+            return InputStickerSetItem(utils.get_input_document(uploaded.document), emoji)
+        print(f"rejected {slug} (attempt {attempt} of {UPLOAD_ATTEMPTS})", flush=True)
+    raise ValueError(f"Telegram rejected {slug} {UPLOAD_ATTEMPTS} times")
 
 
 async def apply(client, step):
