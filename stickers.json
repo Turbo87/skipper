@@ -1,0 +1,12 @@
+{
+  "idle": {"name": "Idle"},
+  "waving": {"name": "Waving"},
+  "jumping": {"name": "Jumping", "still": 0.22},
+  "failed": {"name": "Failed"},
+  "waiting": {"name": "Waiting"},
+  "running": {"name": "Working", "still": 0.11},
+  "review": {"name": "Reviewing", "still": 0.69},
+  "running-right": {"name": "Running right"},
+  "running-left": {"name": "Running left"},
+  "look-around": {"name": "Looking around", "still": 0.3}
+}

@@ -1,6 +1,6 @@
 # Skipper
 
-Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of 10 wordless animated Telegram stickers. This repository contains the animation sources and the scripts that build the Telegram stickers, GIFs, videos and the pack icon.
+Skipper is a penguin pilot with a scarf and brass goggles, featured in a pack of 10 wordless animated Telegram stickers. This repository contains the animation sources and the scripts that build the Telegram stickers, GIFs, videos, the pack icon and a landing page.
 
 | | Sticker | Emoji |
 |---|---|---|
@@ -35,6 +35,7 @@ uv run contact_sheet.py dist/tgs dist/contact-sheet.png
 uv run export.py dist/tgs dist/gifs
 uv run export_videos.py dist/tgs dist/videos
 uv run export_icon.py dist/tgs dist/pack-icon.png
+uv run build_site.py dist dist/site
 ```
 
 `build_tgs.py` generates the Lottie JSON of each sticker and compresses it with gzip into a `.tgs` file. Run `gzip -dc dist/tgs/02-waving.tgs | python3 -m json.tool` to inspect one.
@@ -47,10 +48,13 @@ uv run export_icon.py dist/tgs dist/pack-icon.png
 
 `export_icon.py` renders a static waving Skipper as a 100 × 100 PNG for the pack icon.
 
+`build_site.py` assembles the landing page from the other exports, `stickers.json` and the page sources in `site/`. Preview it with `python3 -m http.server --directory dist/site`.
+
 ## Add a sticker
 
 1. Add a function that returns the animation to `source/moods.py`, and add its short name, title and function to the end of the `V` list.
-2. Add the sticker to the table at the top of this README.
+2. Add the short name and the display name to `stickers.json`, such as `"wink": {"name": "Wink"}`. The landing page uses the middle frame as the thumbnail. Set `still` to a value from 0 up to 1 to choose another point in the loop.
+3. Add the sticker to the table at the top of this README.
 
 ## License
 

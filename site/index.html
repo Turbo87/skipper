@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skipper</title>
+<meta name="description" content="Animated stickers of Skipper the penguin pilot as GIF and MP4 files, free to use anywhere.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Skipper">
+<meta property="og:description" content="Animated stickers of Skipper the penguin pilot as GIF and MP4 files, free to use anywhere.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie_light.min.js" integrity="sha384-Vtbz3QbtSBqleuQry6kQy5smig1gPZCXUoTFN7RmN9QW47xpEDsV/J1w0Pw0rDJu" crossorigin="anonymous" defer></script>
+<script src="stickers.js" defer></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Skipper</h1>
+</header>
+<aside aria-label="Selected sticker">
+  <div id="preview" role="img"></div>
+  <h2 id="name"></h2>
+  <div class="formats" role="radiogroup" aria-label="Format">
+    <label><input type="radio" name="format" value="gif" checked><span>GIF</span></label>
+    <label><input type="radio" name="format" value="mp4"><span>MP4</span></label>
+    <label><input type="radio" name="format" value="markdown"><span>Markdown</span></label>
+  </div>
+  <p id="note"></p>
+  <div class="actions">
+    <button id="copy" type="button"></button>
+    <a id="download" download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></svg><span></span></a>
+  </div>
+  <p class="credit">Public domain under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>.</p>
+</aside>
+<main id="stickers" aria-label="Stickers"></main>
+<div id="status" role="status"></div>
+</body>
+</html>
