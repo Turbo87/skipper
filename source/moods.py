@@ -991,10 +991,53 @@ def jackhammer():
     lines=[G(n,p=F(lambda t,ph=ph:(0,5*buzz(t,ph)),3),o=F(lambda t,ph=ph:on(t)*(62+38*buzz(t,ph)),3)) for side in (-1,1) for n,ph in (rattle(side,150,250,24,0),rattle(side,174,250,38,1))]
     hat=lambda t:on(t)*(10+8*buzz(t,1))
     return G(G(*chips[2:]),perform(A,hatted_head(A,hat,lambda t:3.5*buzz(t,.5)*on(t)+2*osc(36)(t)*on(t),goggles_down=True),[tool]),ground,*rubble,*dust,*chips[:2],*lines)
+def grip(pose):
+    """Centre of the closed hand in body coordinates."""
+    def at(t):
+        _,_,x,y,r=pose(t); a=math.radians(r); return x-20*math.sin(a),y+20*math.cos(a)
+    return at
+def stripes(x0,x1,y0,y1,w):
+    """Diagonal stripes cut off at the ends of the board."""
+    h=y1-y0; out=[]
+    for n in range(-2,int((x1-x0)/w/2)+2):
+        a=x0+2*n*w; poly=[(a+h,y0),(a+h+w,y0),(a+w,y1),(a,y1)]
+        for side,lim in ((1,x0),(-1,x1)):
+            cut=[]
+            for p_,r_ in zip(poly,poly[1:]+poly[:1]):
+                i,j=side*(p_[0]-lim)>=0,side*(r_[0]-lim)>=0
+                if i: cut.append(p_)
+                if i!=j: u=(lim-p_[0])/(r_[0]-p_[0]); cut.append((lim,p_[1]+(r_[1]-p_[1])*u))
+            poly=cut
+            if not poly: break
+        if len(poly)>2: out.append([(*p_,1) for p_ in poly])
+    return out
+def road_works():
+    ox=88; size=.78; halt=lambda t:sst(22,38,t)-sst(138,160,t); push=lambda t:sum(sst(a,a+6,t)-sst(a+9,a+20,t) for a in (42,74,106))
+    def left(t): return -140,281-3*push(t),-176,290-5*push(t),76
+    def right(t):
+        """Swing through an outstretched pose, since a straight blend folds the sleeve."""
+        e=halt(t); up=(-156,280,-160+7*push(t),226-5*push(t),170+6*push(t)); out=(-134,280,-160,290,84)
+        return tuple((1-e)**2*a+2*e*(1-e)*(2*b-(a+c)/2)+e*e*c for a,b,c in zip(REST,out,up))
+    g=grip(left)
+    A=Act(size=size,left=left,right=right,over=(-1,1),root=lambda t:(ox,0),slant=lambda t:4.2*halt(t),lid=lambda t:max(.3*halt(t),blinks(12,92,166)(t)),yaw=lambda t:1.1*halt(t)*osc(32)(t-6)*sst(38,44,t)*(1-sst(126,134,t)),headr=lambda t:-2*halt(t),pitch=lambda t:1.2*halt(t),
+        talk=lambda t:.5*push(t),squash=lambda t:1.3*osc(90)(t)+1.5*push(t))
+    ink="#1b2026"
+    digger=G(D([(6,29,1),(14,15),(24,8),(34,16),(43,29,1)],ink),D([(-5,-16),(22,18)],None,ink,5.5,closed=False),D([(-13,-9),(2,-1),(12,4)],None,ink,9,closed=False),
+        D([(-33,29,1),(-33,4),(-24,-16),(-10,-16),(-2,2),(-5,29,1)],ink),D([(-13,23),(-14,6),(-9,-2),(-6,7),(-8,23)],"#ffffff"),D(el(-13,-27,12.5),ink),
+        D([(-3,-31,1),(12,-25,1),(-3,-19,1)],ink),D([(-31,-31,1),(-26,-42),(-14,-47),(-2,-42),(4,-32,1)],"#ffffff",ink,3))
+    diamond=[(0,-88,1),(88,0,1),(0,88,1),(-88,0,1)]
+    sign=G(S.paint(rc(0,-40,13,250,4),"steel"),G(S.paint(diamond,"orange",w=9),D([(0,-74,1),(74,0,1),(0,74,1),(-74,0,1)],None,ink,4.5),G(digger,p=(-2,5)),p=(0,-232),s=(110,110)),p=A_(g),r=F(lambda t:-16+1.5*osc(90)(t)+4*push(t),3),)
+    y0=388; x0,x1=-214,222
+    legs=G(*[S.paint([(x-9,y0-18,1),(x+9,y0-18,1),(x+9,482,1),(x+24,490,1),(x-24,490,1),(x-9,482,1)],"dark") for x in (-180,188)])
+    board=G(D(bar(x0,y0,x1,y0+42),"#fffaf0"),*[D(p_,P["red"][0]) for p_ in stripes(x0,x1,y0,y0+42,36)],D(bar(x0+1,y0+33,x1-1,y0+41),"#5a1b12",o=22),D(bar(x0,y0,x1,y0+42),None,S.line,4.6))
+    def lamp(x,ph):
+        glow=A_(lambda t:100*(lambda u:sst(0,.1,u)-sst(.42,.58,u))((t/60+ph)%1),5)
+        return G(S.paint(rc(x,y0-5,36,14,3),"dark"),S.paint(el(x,y0-28,19),"orange"),G(D(el(x,y0-28,30),"#ffd34d",o=45),D(el(x,y0-28,19),"#ffe680",S.line,4.2),D(el(x-5,y0-34,6),"#ffffff"),o=glow))
+    return G(perform(A,hatted_head(A,lambda t:4*push(t)),[sign]),legs,board,lamp(-180,0),lamp(188,.5))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
    ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying),
    ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting),("laughing","Laughing",laughing),
-   ("jackhammer","Jackhammer",jackhammer)]
+   ("jackhammer","Jackhammer",jackhammer),("road-works","Road works",road_works)]

@@ -22,5 +22,6 @@
   "blown-kiss": {"name": "Blowing a kiss", "emoji": ["😘"]},
   "skywriting": {"name": "Skywriting", "emoji": ["❤️"]},
   "laughing": {"name": "Laughing", "emoji": ["😄", "😁", "😂", "🤣"], "still": 0.24},
-  "jackhammer": {"name": "Jackhammer", "emoji": ["👷", "👷‍♀️", "👷‍♂️", "🔨", "🛠️"], "still": 0.35}
+  "jackhammer": {"name": "Jackhammer", "emoji": ["👷", "👷‍♀️", "👷‍♂️", "🔨", "🛠️"], "still": 0.35},
+  "road-works": {"name": "Road works", "emoji": ["🚧", "🛑", "✋"], "still": 0.35}
 }
