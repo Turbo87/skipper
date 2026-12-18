@@ -15,5 +15,6 @@
   "snowman": {"name": "Snowman", "emoji": ["⛄", "☃️"], "still": 0.4},
   "cool": {"name": "Cool", "emoji": ["😎"]},
   "thank-you": {"name": "Thank you", "emoji": ["🙏"]},
-  "thumbs-up": {"name": "Thumbs up", "emoji": ["👍"]}
+  "thumbs-up": {"name": "Thumbs up", "emoji": ["👍"]},
+  "skeptical": {"name": "Skeptical", "emoji": ["🤨"]}
 }

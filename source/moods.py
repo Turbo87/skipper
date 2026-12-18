@@ -20,7 +20,7 @@ class Act:
     """Every attribute is a function of the frame number."""
     yaw=pitch=lid=slant=brow=browo=talk=headr=sit=staticmethod(zero)
     gaze=headp=root=staticmethod(lambda t:(0,0)); squash=staticmethod(lambda t:1.5*osc(90)(t)); rootr=footr=footy=staticmethod(zero)
-    size=1; left=right=joy=None; over=(); feet_front=False
+    size=1; left=right=tap=joy=None; over=drawn=(); feet_front=False
     def __init__(s,**kw): s.__dict__.update(kw)
     def turn(s,d,goggles=False):
         g=1.7 if goggles else 1
@@ -72,7 +72,8 @@ def limb(pose,side):
 def arms(A):
     out=[]
     for pose,side in ((A.left,-1),(A.right,1)):
-        if pose is None: out.append(B.arm(S,side>0,F(lambda t,side=side:-side*2.2*osc(90,.1)(t))))
+        if A.drawn: out.append(None)
+        elif pose is None: out.append(B.arm(S,side>0,F(lambda t,side=side:-side*2.2*osc(90,.1)(t))))
         elif isinstance(pose,tuple): out.append(B.arm(S,side>0,F(pose[0],3)))
         else: out.append(None)
     return out
@@ -80,12 +81,14 @@ def perform(A,head_node=None,front=()):
     ab=(0,465); n=(0,Y(505)); al,ar=arms(A)
     limbs={s:limb(p,s) for p,s in ((A.left,-1),(A.right,1)) if callable(p)}
     under=[v for s,v in limbs.items() if s not in A.over]; above=[v for s,v in limbs.items() if s in A.over]
-    fl=G(B.foot(S),a=(X(240),Y(930)),r=F(A.footr,4),p=F(lambda t:(X(240),Y(930)+A.footy(t)),4)); feet=G(fl,G(fl,s=(-100,100),a=(X(372.5),0)))
+    fl=G(B.foot(S),a=(X(240),Y(930)),r=F(A.footr,4),p=F(lambda t:(X(240),Y(930)+A.footy(t)),4)); heel=(X(300),Y(1000))
+    tapping=G(B.foot(S),a=heel,p=(heel[0]-4,heel[1]),r=A_(lambda t:20*A.tap(t),.4)) if A.tap else fl
+    feet=G(tapping,G(fl,s=(-100,100),a=(X(372.5),0)))
     def hp(t): x,y=A.headp(t); return n[0]+x,n[1]+y+2.2*osc(90,.12)(t)
     hd=head_node or B.head(S,A)
     sitting=lambda g:G(g,p=F(lambda t:(0,A.sit(t)),4))
     H=lambda c:G(c,a=n,p=F(hp,3),r=F(A.headr,3))
-    upper=sitting(G(B.body(S,al,ar,feet=False),*under,H(hd),*above,*front))
+    upper=sitting(G(B.body(S,al,ar,feet=False),*under,*A.drawn,H(hd),*above,*front))
     root=G(*((upper,feet) if A.feet_front else (feet,upper)),a=ab,s=F(lambda t:(A.size*(100-A.squash(t)*.8),A.size*(100+A.squash(t))),3),
         p=F(lambda t:(A.root(t)[0],480+A.root(t)[1]),3),r=F(A.rootr,4))
     return root
@@ -611,8 +614,49 @@ def thumbs_up():
     def hip(t): return tuple(a+(b-a)*on(t) for a,b in zip(REST,(-160,306,-124,342,-62)))
     return perform(Act(size=.84,root=lambda t:(54,0),left=False,right=hip,joy=(88,130),lid=blinks(26,166),gaze=lambda t:(-5*watch(t),-3*watch(t)),yaw=lambda t:-1.8*watch(t),pitch=lambda t:-1.6*on(t),
         headr=lambda t:-4*(sst(10,22,t)-sst(60,72,t))+4*on(t),headp=lambda t:(0,6*hop(t)),talk=lambda t:.8*on(t),squash=lambda t:1.3*osc(90)(t)+2*on(t)),front=(held_paddle,sleeve))
+# --- doubt ---------------------------------------------------------------------
+def flip(pts): return [(744-p[0],*p[1:]) for p in pts]
+def hands_on_hips():
+    """Arms drawn for the pose: elbows well out, hands at the sides of the jacket."""
+    sleeve=[(172,494),(108,520),(36,584),(-22,652),(-24,694),(24,732),(112,768),(134,690),(88,668),(86,644),(134,598),(190,548)]
+    cuff=[(98,670),(146,678),(158,724),(148,776),(96,772),(86,720)]; hand=[(136,686),(182,684),(220,702),(238,728),(230,750),(204,760),(172,768),(136,766)]
+    def arm(m): return G(S.paint(q(m(hand)),"feather",hi=[q(m([(164,694),(190,696),(200,706),(166,704)]))]),*[D(q(m(p)),None,P["feather"][2],2,closed=False) for p in ([(192,716),(224,730)],[(188,738),(214,746)])],
+        S.paint(q(m(sleeve)),"leather",sh=[q(m([(-17,660),(-18,692),(26,726),(104,758),(112,728),(50,704),(10,672)]))],hi=[q(m([(52,592),(108,540),(140,524),(108,564),(70,604)]))]),S.crease(m([(86,656),(52,660),(26,650)]),2.4),
+        S.paint(q(m(cuff)),"leather"),S.pipe(m([(108,680),(98,722),(108,764)]),w=2.4))
+    return arm(lambda p:p),arm(flip)
+class Skeptic(Act):
+    """`doubt` raises the brow over one wide eye and narrows the other."""
+    doubt=staticmethod(zero)
+    def eye(s,S,x,y,rx,side):
+        w=rx/18; up=side>0
+        if up:
+            own=Act(gaze=s.gaze,lid=lambda t:max(.3-.3*s.doubt(t),s.lid(t))); patch=G(D(el(0,0,rx*1.22,55*k),P["white"][0]),p=A_(lambda t:(x,y-21.16*s.doubt(t))))
+            at=lambda t:(x+2*s.doubt(t),y-21-15.04*s.doubt(t)); tilt=lambda t:13-6*s.doubt(t); size=A_(lambda t:(100+7*s.doubt(t),)*2,.4)
+        else:
+            own=Act(gaze=s.gaze,lid=lambda t:max(.3+.3*s.doubt(t),s.lid(t)),slant=lambda t:-2.5*s.doubt(t)); patch=None
+            at=lambda t:(x,y-20+6*s.doubt(t)); tilt=lambda t:-10-5*s.doubt(t); size=(100,100)
+        arch=7 if up else 3
+        brow=[(-side*17*w,4),(-side*7*w,-arch*.55),(side*6*w,-arch*.6),(side*17*w,3.5),(side*6*w,-arch*.6+5.5),(-side*7*w,-arch*.55+6)]
+        return G(patch,G(Act.eye(own,S,0,0,rx,side),p=(x,y),s=size),G(D(brow,S.line),p=A_(at,.2),r=A_(tilt,.4)))
+    def head(s):
+        """The raised brow pushes up the helmet rim and tips the goggles; the beak is pulled to one side."""
+        *shell,mask,beak,_,goggles=B.head(S,s)["it"][-2::-1]; mouth=(X(410),Y(395)); rise={5:2,6:12,7:9,8:1}
+        def move(n,**tr): return G(*n["it"][-2::-1],**tr)
+        rim=A_(lambda t:[(x,y-rise.get(i,0)*.92*s.doubt(t)) for i,(x,y) in enumerate(q([(112,486),(160,424),(184,330),(226,250),(305,204),(395,194),(490,203),(552,250),(586,328),(603,412),(642,482)]))],.3)
+        shine=K([(t,[(x-.5,y-3) for x,y in v]) for t,v in rim.keys],ease=False)
+        return G(*shell,G(D(el(0,0,24,56*k),P["feather"][0]),p=A_(lambda t:(X(490),Y(326)-5-21.16*s.doubt(t)))),mask,
+            move(beak,a=mouth,p=A_(lambda t:(mouth[0]-4*s.doubt(t),mouth[1]),.2),r=A_(lambda t:-9*s.doubt(t),.3)),
+            G(double_stroke(rim,S.line,17.2,P["leather"][0],12),D(shine,None,P["leather"][2],2.4,o=90,closed=False)),
+            move(goggles,a=(0,70),p=A_(lambda t:(0,70-5*s.doubt(t)),.2),r=A_(lambda t:-6*s.doubt(t),.3)))
+def skeptical():
+    """An unbroken stare that creeps closer while one foot keeps tapping."""
+    lean=track((0,.12),(10,.12),(112,1),(140,1),(166,.12),(180,.12)); hop=lambda t:sum(.22*math.sin(math.pi*max(0,min(1,(t-a)/12))) for a in (54,70))
+    A=Skeptic(doubt=lambda t:.85+.15*lean(t)+hop(t),tap=lambda t:max(0,math.sin(TAU*t/30))**1.5 if t<150 else 0,lid=blinks(34,154),gaze=lambda t:(0,lean(t)),drawn=hands_on_hips(),
+        headp=lambda t:(3*lean(t),17*lean(t)),headr=lambda t:3+5*lean(t),squash=lambda t:.8*osc(90)(t)-1.5*lean(t),rootr=lambda t:1,size=.95)
+    neck=(0,Y(505))
+    return perform(A,G(A.head(),a=neck,p=neck,s=A_(lambda t:(100+15*lean(t),)*2,.2)))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
-   ("thumbs-up","Thumbs up",thumbs_up)]
+   ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical)]
