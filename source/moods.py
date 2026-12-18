@@ -542,6 +542,40 @@ def cool():
     h=B.head(S,A); _,trim,beak=h["it"][:3]; corner=(X(410),Y(402))
     beak=G(beak,a=corner,p=corner,r=A_(lambda t:-9*on(t),.2))
     return perform(A,dict(h,it=[beak,top,trim]+h["it"][3:]))
+# --- thanks ---------------------------------------------------------------------
+def on_top(root,*nodes): root["it"][:0]=nodes[::-1]; return root
+class Grateful(Act):
+    """Adds blushing cheeks and large moist pupils to the pose."""
+    blush=plead=staticmethod(zero)
+    def eye(s,S,x,y,rx,side):
+        f=rx/20
+        cheek=D(el(side*9*f,30,12*f,6.5),"#f08a6c",o=80)
+        shine=G(D(el(-4*f,-7,6*f,7.5),"#ffffff"),D(el(5*f,9,3.2*f,3.6),"#ffffff"),D(el(-5*f,11,1.8*f,2),"#ffffff"))
+        def at(t): gx,gy=s.gaze(t); return gx*min(1,f),gy
+        wide=lambda t:s.plead(t) if s.lid(t)<.2 else 0
+        return G(G(cheek,o=F(lambda t:100*s.blush(t),5)),super().eye(S,0,0,rx,side),
+            G(D(el(0,0,rx*.8,45*k),"#0b0a0c"),D(el(0,9,rx*.55,17*k),"#4a3527"),shine,p=A_(at,.2),o=A_(lambda t:100*wide(t),2)),p=(x,y))
+def sparkle(x,y,size,a,b,turn=20):
+    """Four-pointed glint that pops in at frame a and is gone at frame b."""
+    star=[(0,-1,1),(.3,-.3),(1,0,1),(.3,.3),(0,1,1),(-.3,.3),(-1,0,1),(-.3,-.3)]
+    u=lambda t:max(0,min(1,(t-a)/(b-a)))
+    return G(D([(px*size,py*size,*c) for px,py,*c in star],"#ffd45e",S.line,3.2),p=(x,y),
+        s=A_(lambda t:(100*math.sin(math.pi*u(t))**.6,)*2,2),r=A_(lambda t:turn*(u(t)-.5),1))
+def thank_you():
+    nod=lambda t:sst(56,74,t)-sst(116,136,t); dip=lambda t:nod(t)-.45*(sst(84,93,t)-sst(93,104,t))
+    lift=lambda t:-7*nod(t)+1.5*osc(90)(t)
+    pose=lambda t:(-118,334+lift(t)*.4,-26,334+lift(t),180)
+    A=Grateful(left="pressed",right="pressed",pitch=lambda t:-.6+3.6*dip(t),headp=lambda t:(0,-2+13*dip(t)),headr=lambda t:-3.5*(1-nod(t))*osc(180,-.1)(t),
+        brow=lambda t:17*(1-nod(t)),browo=lambda t:1-nod(t),plead=lambda t:1-nod(t),gaze=lambda t:(0,-2),lid=lambda t:max(sst(58,62,t)-sst(124,128,t),blinks(26)(t)),blush=lambda t:.55+.45*nod(t),
+        talk=lambda t:.3*nod(t),squash=lambda t:1.2*osc(90)(t)-2.5*dip(t))
+    palm=G(S.paint([(-25,10),(-28,-18),(-24,-52),(-13,-78),(-3,-88),(1,-70),(1,12)],"feather",hi=[[(-23,-6),(-16,-10),(-9,-66),(-18,-48)]]))
+    hands=G(palm,mirror(palm),p=F(lambda t:(0,330+lift(t)),3),r=F(lambda t:1.5*osc(90,.2)(t)))
+    arms_=[]
+    for side in (-1,1):
+        arm_=limb(pose,side); (arm_["it"][0] if side>0 else arm_)["it"].pop(-2); arms_.append(arm_)
+    return on_top(perform(A),hands,*arms_,
+        sparkle(-164,176,32,66,108),sparkle(166,148,38,74,122),sparkle(-190,258,22,82,118),sparkle(188,240,25,62,98))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
-   ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool)]
+   ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
+   ("thank-you","Thank you",thank_you)]
