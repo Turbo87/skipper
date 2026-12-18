@@ -16,5 +16,6 @@
   "cool": {"name": "Cool", "emoji": ["😎"]},
   "thank-you": {"name": "Thank you", "emoji": ["🙏"]},
   "thumbs-up": {"name": "Thumbs up", "emoji": ["👍"]},
-  "skeptical": {"name": "Skeptical", "emoji": ["🤨"]}
+  "skeptical": {"name": "Skeptical", "emoji": ["🤨"]},
+  "crying": {"name": "Crying", "emoji": ["😭"]}
 }

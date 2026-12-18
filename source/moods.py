@@ -655,8 +655,128 @@ def skeptical():
         headp=lambda t:(3*lean(t),17*lean(t)),headr=lambda t:3+5*lean(t),squash=lambda t:.8*osc(90)(t)-1.5*lean(t),rootr=lambda t:1,size=.95)
     neck=(0,Y(505))
     return perform(A,G(A.head(),a=neck,p=neck,s=A_(lambda t:(100+15*lean(t),)*2,.2)))
+# --- crying ---------------------------------------------------------------------
+WATER=("#7fcdf2","#4ba3d9","#e6f8ff"); INK="#1b4a6e"; FLOOR=466
+SOCKET={-1:(X(319),Y(326)),1:(X(490),Y(326))}; GLASS={-1:(X(319)-8,Y(326)-4),1:(X(490)+7,Y(326)-4)}
+def wet(g,w=3.4): return D(g,WATER[0],INK,w)
+def on_canvas(A,x,y):
+    """Follow a point of the head through the transforms that perform() applies."""
+    def rot(x,y,r): c,s=math.cos(math.radians(r)),math.sin(math.radians(r)); return x*c-y*s,x*s+y*c
+    def where(t):
+        t%=T; n=Y(505); u,v=rot(x+3*A.yaw(t),y+3*A.pitch(t)-n,A.headr(t)); hx,hy=A.headp(t)
+        u,v=u+hx,v+n+hy+2.2*osc(90,.12)(t)+A.sit(t)-465
+        u,v=rot(u*A.size*(1-A.squash(t)*.008),v*A.size*(1+A.squash(t)*.01),A.rootr(t)); rx,ry=A.root(t)
+        return u+rx,v+480+ry
+    return where
+class Sob(Act):
+    """Adds eyes that squeeze shut."""
+    shut=staticmethod(zero)
+    def eye(s,S,x,y,rx,side):
+        def line(t): z=1+.08*osc(15)(t); return [(side*14*z,-11*z),(side*-9,1,1),(side*13*z,11*z)]
+        brow=D([(side*-13,-35),(side*2,-30),(side*17,-17)],None,S.line,4,closed=False)
+        return G(G(super().eye(S,x,y,rx,side),D(el(x-rx*.3,y+13,3.4),"#ffffff",o=85),o=gate(lambda t:s.shut(t)<.5)),
+            G(D(A_(line,.6),None,S.line,5,closed=False),brow,p=(x,y),o=gate(lambda t:s.shut(t)>=.5)))
+def wailing_beak(A):
+    """Beak with drooping corners and a trembling lower lip."""
+    low=lambda t:7+15*A.talk(t)
+    cavity=F(lambda t:(lambda h:[(-25,2),(0,-3),(25,2),(29,h),(0,h-5),(-29,h)])(low(t)),3)
+    tongue=F(lambda t:(lambda h:[(-17,h+1),(-13,h*.66),(0,h*.5),(13,h*.66),(17,h+1)])(low(t)),3)
+    lip=[(-33,3),(-19,-6),(0,-9),(19,-6),(33,3),(33,10),(19,7),(0,4),(-19,7),(-33,10)]
+    upper=[(-34,9),(-22,-9),(0,-23),(22,-9),(34,9),(17,3),(0,1),(-17,3)]
+    return G(D(cavity,P["mouth"][0],S.line,3.4),D(tongue,P["mouth"][2]),G(S.paint(lip,"beak",sh=[[(-33,10),(-19,7),(0,4),(19,7),(33,10),(19,2),(0,-1),(-19,2)]],w=3.6),p=F(lambda t:(0,low(t)),3)),
+        S.paint(upper,"beak",sh=[[(-34,9),(-17,3),(0,1),(17,3),(34,9),(18,-1),(0,-4),(-18,-1)]],hi=[[(-10,-12),(1,-19),(9,-13),(0,-8)]]),p=F(lambda t:(8.6+5*A.yaw(t),193+5*A.pitch(t)),3))
+def pool(rx,ry,level,slosh=2,ph=0):
+    """Water standing inside an ellipse, filled to level 0..1."""
+    def shape(t):
+        l=max(.002,min(.998,level(t))); y0=ry*(1-2*l); a0=math.asin(y0/ry); w=rx*math.cos(a0); amp=slosh*min(1,w/rx*1.4)
+        top=[(w*u,y0+amp*math.sin(TAU*(t/45-ph)+u*3.2)*(1 if abs(u)<1 else .3),*(() if abs(u)<1 else (1,))) for u in (-1,-.5,0,.5,1)]
+        return top+[(rx*math.cos(a),ry*math.sin(a)) for a in (a0+(math.pi-2*a0)*i/8 for i in range(1,8))]
+    return A_(shape,.5)
+def filled_goggles(full,lift,shift):
+    """Goggles that fill with tears; lift is 0 over the eyes and 1 on the forehead."""
+    rx,ry=35,37
+    def glass(side):
+        lens=el(0,0,rx,ry)
+        return G(D(lens,"#cfe6ee",o=26),D(lens,P["lens"][0],o=A_(lambda t:92*max(0,min(1,lift(t))),4)),D(pool(rx,ry,full,3.4,side*.12),WATER[0],WATER[2],3,o=70),D([(-28,4,1),(-13,-27,1),(-3,-31,1),(-23,14,1)],"#ffffff",o=34),
+            D(lens,None,S.line,17.5),D(lens,None,P["brass"][0],10),D(el(0,1.6,rx+2.5,ry+1.5),None,P["brass"][1],2.6,o=80),D([(-rx,-9),(-rx*.62,-ry*.8),(0,-ry-1),(rx*.5,-ry*.88)],None,P["brass"][2],3,closed=False),p=GLASS[side])
+    strap=G(S.paint([(-115,141),(-66,139),(-66,169),(-117,177)],"vest"),S.paint([(98,141),(80,139),(80,169),(99,176)],"vest"),S.paint(rc(-83,154,11,38,3),"brass",w=3),S.paint(rc(95,154,9,38,3),"brass",w=3),p=A_(lambda t:(0,44*lift(t))))
+    return G(strap,S.paint(rc(6.5,148,12,12,3),"brass",w=3.4),glass(-1),glass(1),p=F(shift,3))
+def teardrop(start,v,life,t0,period=T,size=1,g=.5,floor=FLOOR):
+    """A drop thrown every period frames from a point that may move."""
+    shape=[(0,-15,1),(8,0),(8,8),(0,14),(-8,8),(-8,0)]
+    age=lambda t:(t-t0)%period
+    def pos(t): a=min(age(t),life); x,y=start((t-a)%T); return x+v[0]*a,min(floor,y+v[1]*a+g*a*a/2)
+    def grow(t): u=age(t)/life; z=0 if u>=1 else 100*size*min(1,5*u,6*(1-u)); return z,z
+    def tilt(t): return math.degrees(math.atan2(-v[0],v[1]+g*min(age(t),life)+.01))
+    return G(wet(shape,3.2),D([(-3,1),(-3,6),(0,9)],None,WATER[2],2.6,closed=False),p=A_(pos,1.2),r=A_(tilt,6),s=A_(grow,5),o=gate(lambda t:.04*life<age(t)<.95*life))
+def splash(x,on,ph=0,size=1.15):
+    """Foam and drops where a jet lands at x(t)."""
+    foam=[G(D(el(0,0,9*size),WATER[2],INK,2.8),p=(dx*size,460+dy*size),s=A_(lambda t,i=i:(100*on(t)*(.8+.28*osc(20,i*.31+ph)(t)),)*2,4)) for i,(dx,dy) in enumerate([(-17,1),(16,1),(-6,-7),(7,-5),(0,4)])]
+    out=[teardrop(lambda t:(0,456),(vx*size,vy*size),22,30*((f+ph)%1),30,.62*size,.55,460) for vx,vy,f in [(-2.1,-5,0),(1.9,-5.6,.4),(-.8,-6.6,.7)]]
+    return G(G(*out,o=A_(lambda t:100*on(t),8)),*foam,p=F(lambda t:(x(t),0),5))
+def puddle(x,y,rx,ry,size):
+    def ring(m,amp):
+        return A_(lambda t:[(rx*m*math.cos(a)*(1+amp*math.sin(3*a+TAU*t/90)),ry*m*math.sin(a)*(1+2.2*amp*math.sin(2*a-TAU*t/60))) for a in (TAU*i/12 for i in range(12))],1)
+    return G(wet(ring(1,.02)),G(D(ring(.8,.03),WATER[1],o=38),p=(0,ry*.05)),D([(-rx*.68,-ry*.28),(-rx*.45,-ry*.6),(-rx*.2,-ry*.7)],None,WATER[2],ry*.18,closed=False),
+        p=(x,y),s=A_(lambda t:(100*size(t),)*2,.8))
+def jet(origin,v,start,stop,w0=6.5,w1=13,g=.4,n=6):
+    """Arc of water that flows from start to stop, and its splash."""
+    def parcel(b,a): x,y=origin(b); m=1+.05*osc(30)(b); return x+v[0]*m*a,y+v[1]*m*a+g*a*a
+    def flight(b): return next(a/4 for a in range(20,400) if v[1]*a/4+g*a*a/8>0 and parcel(b,a/4)[1]>=FLOOR-6)
+    land=flight((start+stop)//2); end=min(T-1,math.ceil(stop+land)); launched=lambda t:max(start,min(stop,t-land))
+    def during(fn,a,b):
+        keys=[(t,fn(t)) for t in sorted({*range(a,b,4),b})]
+        return K([(0,keys[0][1])]+keys+[(T,keys[-1][1])],ease=False)
+    def outline(t):
+        lo,hi=max(0,t-stop),max(1,min(flight(launched(t)),t-start)); lo=min(lo,hi-1); ages=[lo+(hi-lo)*i/n for i in range(n+1)]
+        pts=[parcel(max(start,min(stop,t-a)),a) for a in ages]; up,dn=[],[]
+        for i,((x,y),age) in enumerate(zip(pts,ages)):
+            a,b=pts[max(0,i-1)],pts[min(n,i+1)]; d=math.hypot(b[0]-a[0],b[1]-a[1]) or 1
+            w=(w0+(w1-w0)*age/land)*(1+.12*math.sin(age*.6-t*.2)); nx,ny=-(b[1]-a[1])/d*w,(b[0]-a[0])/d*w
+            up.append((x+nx,y+ny)); dn.append((x-nx,y-ny))
+        return up+dn[::-1]
+    def glint(b):
+        e=min(end,round(b+land-3)); streak=during(lambda t:[parcel(b,max(0,t-b+d)) for d in (-2,0,2)],b+2,e)
+        return G(D(streak,None,WATER[2],w0*.62,closed=False),o=gate(lambda t:b+2<t<e))
+    hit=between(round(start+land)-4,round(start+land)+2,end-8,end)
+    return G(wet(during(outline,start+1,end)),*[glint(b) for b in range(start+5,stop-3,15)],o=gate(lambda t:start<t<end)),splash(lambda t:parcel(launched(t),flight(launched(t)))[0],hit,.3*(v[0]>0))
+def thin(node,tol=.4):
+    """Drop linear keyframes that their neighbours reproduce within tol."""
+    if isinstance(node,list):
+        for n in node: thin(n,tol)
+    if not isinstance(node,dict): return node
+    for name,n in node.items():
+        if not (isinstance(n,dict) and n.get("a")==1): thin(n,tol); continue
+        keys=n["k"]
+        if len(keys)<3 or "h" in keys[0] or keys[0]["i"]["x"]!=.833: continue
+        flat=[[c for part in "vio" for q in k["s"][0][part] for c in q] if isinstance(k["s"][0],dict) else k["s"] for k in keys]
+        keep={0,len(keys)-1}; todo=[(0,len(keys)-1)]
+        while todo:
+            a,b=todo.pop(); worst,at=.12 if name=="r" else tol,None
+            for m in range(a+1,b):
+                u=(keys[m]["t"]-keys[a]["t"])/(keys[b]["t"]-keys[a]["t"]); e=max(abs(x+(y-x)*u-z) for x,y,z in zip(flat[a],flat[b],flat[m]))
+                if e>worst: worst,at=e,m
+            if at: keep.add(at); todo+=[(a,at),(at,b)]
+        n["k"]=[keys[i] for i in sorted(keep)]
+        for k,after in zip(n["k"],n["k"][1:]): k["e"]=after["s"]
+    return node
+def crying():
+    """Tears fill the goggles until the pressure blows them onto the forehead."""
+    POP,STOP=40,143
+    full=track((0,.3),(8,.34),(17,.5),(21,.52),(30,.86),(33,.88),(38,1),(41,1),(50,0),(166,0),(180,.3)); build=between(3,33,38,42); cry=between(39,46,144,164); jolt=between(37,44,46,66)
+    lift=track((0,0),(39,0),(48,1.16),(55,.93),(62,1),(154,1),(165,-.07),(171,.03),(177,0),(180,0)); shake=tremble(build); sob=tremble(cry,0,30)
+    flap=lambda ph:lambda t:6+4*shake(t)+cry(t)*(30+10*osc(22.5,ph)(t))+46*jolt(t)
+    A=Sob(size=.84,shut=cry,brow=lambda t:22,slant=lambda t:-3.5,lid=lambda t:.12+.12*build(t),gaze=lambda t:(0,-4*full(t)),pitch=lambda t:-1.3*build(t)-4.4*cry(t)-.6*sob(t),
+        headp=lambda t:(1.3*shake(t)+tremble(cry)(t),-6*build(t)-3*cry(t)-3*sob(t)+7*between(38,42,43,52)(t)),headr=lambda t:1.4*shake(t)+3*cry(t)*osc(90,.2)(t),
+        squash=lambda t:1.2*osc(90)(t)+5*build(t)-8*between(37,42,43,54)(t)+2.6*sob(t)-5*between(160,166,167,177)(t),talk=lambda t:.12*(build(t)+shake(t))+1.85*cry(t)+.3*sob(t),
+        left=(flap(0),),right=(lambda t:-flap(.5)(t),))
+    goggles=filled_goggles(full,lift,lambda t:(3*A.yaw(t)-2*lift(t),3*A.pitch(t)-87*lift(t)+.7*shake(t)))
+    h=B.head(S,A); _,trim,_,*rest=h["it"]
+    jets,splashes=zip(*[jet(on_canvas(A,SOCKET[i][0]+i*8,SOCKET[i][1]+2),(i*3.6,-9.8),POP,STOP) for i in (-1,1)])
+    drops=[teardrop(on_canvas(A,GLASS[i][0]+i*dx,GLASS[i][1]-30),(i*vx,vy),34,t0,size=z) for i in (-1,1) for dx,vx,vy,t0,z in [(34,2.4,-5,16+6*(i>0),.7),(34,3.2,-4,28,.8),(10,1.2,-8.5,POP,1),(30,4.6,-7,41,1),(34,5.4,-4.4,43,.85)]]
+    return thin(G(puddle(0,468,238,27,track((0,.5),(74,.5),(104,1),(160,1),(180,.5))),perform(A,dict(h,it=[goggles,trim,wailing_beak(A)]+rest)),*drops,*jets,*splashes))
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
-   ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical)]
+   ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying)]
