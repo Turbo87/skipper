@@ -20,5 +20,6 @@
   "crying": {"name": "Crying", "emoji": ["😭"]},
   "heart-eyes": {"name": "Heart eyes", "emoji": ["😍"]},
   "blown-kiss": {"name": "Blowing a kiss", "emoji": ["😘"]},
-  "skywriting": {"name": "Skywriting", "emoji": ["❤️"]}
+  "skywriting": {"name": "Skywriting", "emoji": ["❤️"]},
+  "laughing": {"name": "Laughing", "emoji": ["😄", "😁", "😂", "🤣"], "still": 0.24}
 }

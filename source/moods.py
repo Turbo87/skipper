@@ -910,9 +910,38 @@ def skywriting():
     A=Smitten(size=.72,over=(-1,1),left=wing,right=wing,blush=done,beam=lambda t,side:sst(74,80,t)-sst(164,170,t),gaze=lambda t:(5.5*look(t)[0],6*look(t)[1]),yaw=lambda t:2*look(t)[0],pitch=lambda t:1.8*look(t)[1]-.8*done(t),
         headr=lambda t:6*look(t)[0]+3*done(t)*osc(68)(t),headp=lambda t:(3*look(t)[0],0),talk=lambda t:.35*follow(t)+.7*done(t),lid=blinks(170),squash=lambda t:1.4*osc(90)(t)+2.5*done(t)*thump(t))
     return G(sky,plane,perform(A),floater(17,82,48,-112,200,-136,112),floater(17,92,48,112,200,136,112),floater(14,106,44,-78,170,-62,124,4),floater(14,114,40,78,170,62,124,4))
+# --- laughing -------------------------------------------------------------------
+class Laugh(Act):
+    """Swaps the open eyes for smiling arcs while merry(t) is true and gives the beak a wide gape."""
+    def eye(s,S,x,y,rx,side):
+        def shown(on): return K([(t,100 if on(t) else 0) for t in range(T+1) if t in (0,T) or on(t)!=on(t-1)],hold=True)
+        line=lambda pts,w:D(pts,None,S.line,w,closed=False)
+        arc=G(line([(-16,5),(-10,-6),(0,-11),(10,-6),(16,5)],6.4),line([(-9,-28),(0,-32),(9,-29)],3.4))
+        return G(G(super().eye(S,x,y,rx,side),o=shown(lambda t:not s.merry(t))),G(arc,p=(x,y),s=(100*rx/(47*k),100),o=shown(s.merry)))
+def laughing_beak(A):
+    """Beak around its hinge line; the gape runs from 0 (shut) to 1 (wide open)."""
+    g=A.gape
+    def lower(w,d,top): return A_(lambda t:[(-w,top),(-w*.8,top+d*.62*g(t)+5),(0,top+d*g(t)+9),(w*.8,top+d*.62*g(t)+5),(w,top)],.25)
+    tongue=A_(lambda t:[(-14,30*g(t)),(-7,23*g(t)),(0,25*g(t)),(7,23*g(t)),(14,30*g(t)),(8,37*g(t)+1),(0,39*g(t)+2),(-8,37*g(t)+1)],.25)
+    up=S.paint([(-34,-5),(-18,-19),(2,-29),(20,-20),(34,-6),(21,4),(1,8),(-20,4)],"beak",sh=[[(-34,-5),(-20,4),(1,8),(21,4),(34,-6),(22,-4),(1,0),(-21,-4)]],hi=[[(-10,-15),(3,-24),(11,-20),(4,-13),(-5,-9)]])
+    return G(S.paint(lower(29,42,-2),"beak"),D(lower(23,33,-3),P["mouth"][0],S.line,2.6),G(D(tongue,"#e8685c"),o=A_(lambda t:100*sst(.25,.5,g(t)),3)),G(up,p=A_(lambda t:(0,-5*g(t)),.2)),
+        p=A_(lambda t:(X(410)+5*A.yaw(t),Y(398)+5*A.pitch(t)),.2))
+def laughing():
+    """Uneven "ha" beats fade out, pause for a breath and return as a smaller chuckle."""
+    beats=((28,1),(43,.95),(58,.85),(74,.7),(91,.5),(120,.6),(135,.5),(151,.32))
+    ha=lambda t:sum(a*sst(b-6,b,t)*(1-sst(b+1,b+11,t)) for b,a in beats)
+    mood=lambda t:sst(12,28,t)-sst(150,174,t); intake=lambda t:sst(8,17,t)-sst(19,26,t); breath=lambda t:sst(99,108,t)-sst(110,118,t)
+    merry=lambda t:21<=t<164
+    A=Laugh(merry=merry,lid=lambda t:0 if merry(t) else .35*(sst(16,21,t)-sst(164,170,t)),slant=lambda t:-3*(sst(14,20,t)-sst(166,174,t)),
+        gape=lambda t:.16+.2*mood(t)+.4*ha(t)-.12*breath(t),pitch=lambda t:-1.1*mood(t)-.5*ha(t),yaw=lambda t:.35*mood(t)*osc(90)(t),
+        headp=lambda t:(0,-3*intake(t)-3*breath(t)+4*ha(t)),headr=lambda t:-4.5*mood(t)+1.2*ha(t),
+        squash=lambda t:1.2*osc(90)(t)*(1-mood(t))+2.2*intake(t)+2*breath(t)-2.6*ha(t),
+        left=(lambda t:2*mood(t)+6*ha(t),),right=(lambda t:-2*mood(t)-6*ha(t),))
+    head=B.head(S,A); head["it"][2]=laughing_beak(A)
+    return perform(A,head)
 V=[("idle","Idle",idle),("waving","Waving",B.cel),("jumping","Jumping",jumping),("failed","Failed",failed),("waiting","Waiting",waiting),("running","Working",running),("review","Reviewing",review),
    ("running-right","Running right",run_right),("running-left","Running left",lambda:mirror(run_right())),("look-around","Looking around",look_around),
    ("frozen","Frozen",frozen),("sneezing","Sneezing",sneezing),("blizzard","Blizzard",blizzard),("snowman","Snowman",snowman),("cool","Cool",cool),
    ("thank-you","Thank you",thank_you),
    ("thumbs-up","Thumbs up",thumbs_up),("skeptical","Skeptical",skeptical),("crying","Crying",crying),
-   ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting)]
+   ("heart-eyes","Heart eyes",heart_eyes),("blown-kiss","Blowing a kiss",blown_kiss),("skywriting","Skywriting",skywriting),("laughing","Laughing",laughing)]
