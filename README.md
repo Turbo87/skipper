@@ -44,7 +44,7 @@ uv run build_site.py dist dist/site
 
 `export.py` renders transparent 384 px GIFs for chat messages and documents.
 
-`export_videos.py` needs FFmpeg and ffprobe with the libvpx-vp9 and libx264 encoders. It writes transparent VP9 video to `webm/` and H.264 video on a warm off-white background to `mp4/`. Use `--only waving` to render a single sticker.
+`export_videos.py` needs FFmpeg and ffprobe with the libvpx-vp9 and libx264 encoders. It writes transparent VP9 video to `webm/` and H.264 video on a warm off-white background to `mp4/`. Use `--only waving` to render a single sticker and `--format mp4` to export a single format.
 
 `export_icon.py` renders a static waving Skipper as a 100 × 100 PNG for the pack icon.
 
